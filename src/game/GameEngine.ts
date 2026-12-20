@@ -1,0 +1,529 @@
+import * as THREE from 'three';
+import {
+  BloomEffect,
+  EffectComposer,
+  EffectPass,
+  NoiseEffect,
+  RenderPass,
+  ToneMappingEffect,
+  ToneMappingMode,
+  VignetteEffect,
+} from 'postprocessing';
+import rawMapData from '../data/mcp-fresh-map.json';
+import type { MCPFreshMapData } from '../types/map';
+import { TextureFactory } from '../textures/TextureFactory';
+import { MCPFreshWorld } from '../world/MCPFreshWorld';
+import { computeResponsiveBaseFov, PlayerController } from '../controls/PlayerController';
+import { HUDManager } from '../ui/HUDManager';
+import { M102_POS, MarketDirector, type DirectorEvent } from './marketDirector';
+import { MarketAnomalySystem } from './anomalies';
+import { MarketAudioEngine } from './audioEngine';
+
+export interface MCPDebugSnapshot {
+  drawCalls: number;
+  triangles: number;
+  activePointLights: number;
+  highQuality: boolean;
+  dpr: number;
+  fov: number;
+  aspect: number;
+  phase: number;
+  zoneId: string;
+  playerPos: { x: number; y: number; z: number };
+}
+
+export class GameEngine {
+  private readonly mapData: MCPFreshMapData = rawMapData as MCPFreshMapData;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene: THREE.Scene;
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly composer: EffectComposer;
+  private readonly world: MCPFreshWorld;
+  private readonly anomalies: MarketAnomalySystem;
+  private readonly director: MarketDirector;
+  private readonly player: PlayerController;
+  private readonly audio: MarketAudioEngine;
+  private readonly hud: HUDManager;
+
+  private highQuality = true;
+  private clock = new THREE.Clock();
+  private rafId = 0;
+
+  // Scratch vectors for HRTF listener sync
+  private readonly camForwardScratch = new THREE.Vector3();
+  private readonly camUpScratch = new THREE.Vector3(0, 1, 0);
+
+  // Supplemental collectible / progression state
+  private discoveredDigits: Array<string | null> = [null, null, null, null];
+  private hasPlantKey = false;
+  private breakerOn = false;
+  private currentZoneId = '';
+
+  constructor(canvas: HTMLCanvasElement, hudRoot: HTMLElement) {
+    const initW = window.innerWidth;
+    const initH = window.innerHeight;
+
+    // 1. WebGLRenderer (universal mobile & desktop compatibility)
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: false,
+      powerPreference: 'high-performance',
+      stencil: false,
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setSize(initW, initH);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+
+    // 2. Scene + Midnight FogExp2
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#06090D');
+    this.scene.fog = new THREE.FogExp2('#06090D', 0.062);
+
+    this.camera = new THREE.PerspectiveCamera(
+      computeResponsiveBaseFov(initW, initH),
+      initW / Math.max(initH, 1),
+      0.08,
+      46
+    );
+
+    // 3. Procedural World + 4-Phase Elevated Horror Director & 3D Anomaly System
+    const textures = new TextureFactory();
+    this.world = new MCPFreshWorld(this.mapData, textures);
+    this.scene.add(this.world.root);
+
+    this.director = new MarketDirector();
+    this.anomalies = new MarketAnomalySystem(this.mapData, textures);
+    this.scene.add(this.anomalies.root);
+
+    // 4. pmndrs/postprocessing SINGLE merged EffectPass (ACES_FILMIC + Bloom + Noise + Vignette)
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+
+    const bloom = new BloomEffect({
+      mipmapBlur: true,
+      luminanceThreshold: 0.72,
+      intensity: 0.42,
+      radius: 0.55,
+    });
+    const noise = new NoiseEffect({ premultiply: true });
+    noise.blendMode.opacity.value = 0.045;
+    const vignette = new VignetteEffect({
+      eskil: false,
+      offset: 0.24,
+      darkness: 0.62,
+    });
+    const toneMapping = new ToneMappingEffect({
+      mode: ToneMappingMode.ACES_FILMIC,
+    });
+
+    const mergedEffectPass = new EffectPass(
+      this.camera,
+      bloom,
+      noise,
+      vignette,
+      toneMapping
+    );
+    this.composer.addPass(mergedEffectPass);
+
+    // 5. Pure Web Audio HRTF Spatial Acoustics Engine + Dual Controls + Flat 1404 HUD
+    this.audio = new MarketAudioEngine();
+
+    this.player = new PlayerController(
+      this.camera,
+      this.scene,
+      this.world.collider,
+      this.mapData,
+      canvas,
+      {
+        onInteract: () => this.handleInteract(),
+        onToggleMap: () => this.toggleFloorplan(),
+        onTogglePause: () => this.hud.togglePauseModal(),
+        onToggleFlashlightChange: (on) => this.hud.syncFlashlightState(on),
+        onZoomChange: (zooming) => this.hud.syncZoomState(zooming),
+        onFootstep: () => {
+          this.audio.playPlayerFootstep();
+          this.director.onPlayerFootstep(this.clock.elapsedTime);
+        },
+      }
+    );
+
+    this.hud = new HUDManager(hudRoot, this.mapData, {
+      onStartGame: () => {
+        // Unlock mobile Web Audio Context synchronously on "開始遊戲" tap
+        this.audio.unlock();
+        this.player.resetToSpawn();
+        this.player.setSuspended(false);
+        this.hud.setSubtitle(this.director.getSubtitleZh());
+        if (window.matchMedia('(pointer: fine)').matches) {
+          this.player.requestPointerLock();
+        }
+      },
+      onToggleQuality: () => this.toggleQualityMode(),
+      onGetQuality: () => this.highQuality,
+      onToggleMute: () => this.audio.toggleMute(),
+      onGetMuted: () => this.audio.isMuted(),
+      onSetSensitivity: (val) => this.player.setLookSensitivity(val),
+      onGetSensitivity: () => this.player.getLookSensitivity(),
+      onToggleFlashlight: () => {
+        this.audio.playClick();
+        return this.player.toggleFlashlight();
+      },
+      onToggleZoom: () => {
+        this.audio.playClick();
+        return this.player.toggleTouchZoom();
+      },
+      onQuickTurn180: () => {
+        this.audio.playClick();
+        this.player.triggerQuickTurn180();
+      },
+      onOpenFloorplan: () => this.toggleFloorplan(),
+      onInteractClick: () => this.handleInteract(),
+      onJoystickMove: (x, y) => this.player.setJoystickVector(x, y),
+      onModalStateChange: (open) => {
+        if (this.hud.isGameStarted()) {
+          this.player.setSuspended(open);
+        }
+        if (open) this.player.exitPointerLock();
+      },
+      onKeypadSubmit: (code) => this.verifyExitKeypad(code),
+    });
+
+    window.addEventListener('resize', this.handleResize);
+    window.addEventListener('orientationchange', this.handleOrientationChange);
+    window.visualViewport?.addEventListener('resize', this.handleResize);
+
+    this.exposeDebugHandle();
+    this.animate();
+  }
+
+  public toggleQualityMode(): boolean {
+    this.highQuality = !this.highQuality;
+    const targetDpr = this.highQuality ? Math.min(window.devicePixelRatio || 1, 1.5) : 1.0;
+    this.renderer.setPixelRatio(targetDpr);
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.composer.setSize(window.innerWidth, window.innerHeight);
+    return this.highQuality;
+  }
+
+  private toggleFloorplan(): void {
+    if (!this.hud.isGameStarted()) return;
+    if (this.hud.isOverlayOpen()) {
+      this.hud.closeModal();
+      return;
+    }
+    this.director.onInspectFloorplan();
+    this.hud.setSubtitle(this.director.getSubtitleZh());
+    this.audio.playClick();
+    this.hud.showFloorplanModal(
+      this.player.footPosition.x,
+      this.player.footPosition.z,
+      this.director.floorplanBetrayed,
+      this.director.hasExitKeycard,
+      this.director.redEmergencyActive,
+      this.discoveredDigits
+    );
+  }
+
+  private handleInteract(): void {
+    const item = this.player.activeInteractable;
+    if (!item || this.hud.isOverlayOpen()) return;
+    this.audio.playClick();
+
+    if (item.type === 'inspect_map') {
+      this.toggleFloorplan();
+      return;
+    }
+
+    // Zone 4 友誠興 Chopping Block Inspection (Phase 2 trigger)
+    if (item.id === 'int_butcher_scale') {
+      this.director.onInspectButcherBlock();
+      this.processDirectorEvents(this.director.drainEvents());
+      if (item.clueDigitIndex !== undefined && item.clueDigitValue) {
+        this.discoveredDigits[item.clueDigitIndex] = item.clueDigitValue;
+      }
+      this.hud.setSubtitle(this.director.getSubtitleZh());
+      this.hud.showNoteModal(
+        '友誠興鮮肉檔 — 異常乾淨嘅厚木砧板',
+        '行近一睇，厚木砧板乾乾淨淨，一滴血漬都無，但頭先右耳明明聽到斬骨刀剁落木頭嘅回音。電子磅綠字跳出『0.007 kg』……轉身離去嗰刻，頭頂嘅光色似乎唔同咗。',
+        this.discoveredDigits
+      );
+      return;
+    }
+
+    // Zone 6 管理處: Pick up Emergency Exit Keycard -> Phase 3 Red-Line Escape!
+    if (item.id === 'int_management_window') {
+      if (!this.director.hasExitKeycard) {
+        this.director.onAcquireExitKeycard();
+        this.world.setBreakerRestored(true);
+        this.processDirectorEvents(this.director.drainEvents());
+        this.hud.setSubtitle(this.director.getSubtitleZh());
+        this.hud.showNoteModal(
+          '管理處 — 已取得「緊急出口鑰匙卡」',
+          '推開暗窗由值班檯拎起【緊急出口鑰匙卡】。幾乎同一秒，隔壁「冷氣機房」發出低沉轟鳴，全場亮起紅線緊急照明。跟實地面紅色箭咀直行去西南角「緊急出口」——千萬唔好回頭！',
+          this.discoveredDigits
+        );
+      } else {
+        this.hud.showNoteModal(item.titleZh, item.bodyZh, this.discoveredDigits);
+      }
+      return;
+    }
+
+    // Southwest Emergency Exit: Direct Dawn Escape with Keycard, or optional Keypad fallback
+    if (item.type === 'exit_keypad') {
+      if (this.director.hasExitKeycard) {
+        const escaped = this.director.onTryEmergencyExit();
+        if (escaped) {
+          this.processDirectorEvents(this.director.drainEvents());
+          this.hud.showEndingModal(this.director.lastLightExtinguished);
+        }
+        return;
+      }
+      this.hud.showToast('緊急出口已鎖上，需先穿過街市去西南角「管理處」取鎖匙卡。');
+      return;
+    }
+
+    if (item.type === 'clue') {
+      if (item.clueDigitIndex !== undefined && item.clueDigitValue) {
+        this.discoveredDigits[item.clueDigitIndex] = item.clueDigitValue;
+      }
+      this.hud.showNoteModal(item.titleZh, item.bodyZh, this.discoveredDigits);
+      return;
+    }
+
+    if (item.type === 'item') {
+      if (item.itemId === 'ac_plant_key') {
+        this.hasPlantKey = true;
+      }
+      this.hud.showNoteModal(item.titleZh, item.bodyZh, this.discoveredDigits);
+      return;
+    }
+
+    if (item.type === 'breaker') {
+      if (item.requiresItemId === 'ac_plant_key' && !this.hasPlantKey) {
+        this.hud.showToast(item.lockedMessageZh ?? '門已上鎖。');
+        return;
+      }
+      this.breakerOn = true;
+      this.world.setBreakerRestored(true);
+      this.hud.showNoteModal(item.titleZh, item.bodyZh, this.discoveredDigits);
+    }
+  }
+
+  private verifyExitKeypad(code: string): { ok: boolean; message: string } {
+    if (!this.breakerOn && !this.director.hasExitKeycard) {
+      return { ok: false, message: '請先到西南角「管理處」取緊急出口鑰匙卡。' };
+    }
+    if (code === '1447') {
+      this.director.onAcquireExitKeycard();
+      this.director.onTryEmergencyExit();
+      return { ok: true, message: '密碼正確！' };
+    }
+    return { ok: false, message: '密碼錯誤。' };
+  }
+
+  /**
+   * Executes audiovisual responses to MarketDirector events (strictly zero jumpscares).
+   */
+  private processDirectorEvents(events: DirectorEvent[]): void {
+    for (const ev of events) {
+      switch (ev.type) {
+        case 'corridor_lights_dim':
+          this.world.setCorridorLightsDimmed(this.director.corridorLightsExtinguishedCount);
+          this.audio.playClick(true);
+          break;
+        case 'floorplan_betrayed':
+          this.hud.setSubtitle(this.director.getSubtitleZh());
+          break;
+        case 'm102_shutter_dropped':
+          this.audio.playMetalShutterRumble(M102_POS.x, 1.8, M102_POS.z);
+          this.hud.showToast('身後遠處傳嚟一陣低沉嘅鐵捲閘聲……');
+          break;
+        case 'cctv_activated':
+          this.hud.setSubtitle(this.director.getSubtitleZh());
+          break;
+        case 'cleaver_chop_heard':
+          this.audio.playCleaverOnWoodBlock(
+            this.player.footPosition.x,
+            this.player.footPosition.z,
+            this.player.yaw
+          );
+          this.hud.setSubtitle(this.director.getSubtitleZh());
+          break;
+        case 'pork_lamps_turned_teal':
+          this.world.setPorkLampsTeal(true);
+          this.audio.playClick(true);
+          this.hud.setSubtitle(this.director.getSubtitleZh());
+          break;
+        case 'red_emergency_activated':
+          this.world.setRedEmergencyMode(true, false);
+          if (this.scene.fog instanceof THREE.FogExp2) {
+            this.scene.fog.color.set('#140507');
+            this.scene.fog.density = 0.068;
+          }
+          this.audio.playClick(true);
+          this.hud.setSubtitle(this.director.getSubtitleZh());
+          break;
+        case 'delayed_boot_step':
+          this.audio.playDelayedWetBootStep(
+            this.player.footPosition.x,
+            this.player.footPosition.z,
+            this.player.yaw
+          );
+          break;
+        case 'last_light_extinguished':
+          this.world.setRedEmergencyMode(true, true);
+          this.audio.playClick(true);
+          this.hud.setSubtitle(this.director.getSubtitleZh());
+          this.hud.showToast('身後空無一物，但最後一盞燈熄咗……');
+          break;
+        case 'dawn_escaped':
+          this.scene.background = new THREE.Color('#BBD6F0');
+          if (this.scene.fog instanceof THREE.FogExp2) {
+            this.scene.fog.color.set('#BBD6F0');
+            this.scene.fog.density = 0.025;
+          }
+          this.hud.setSubtitle(this.director.getSubtitleZh());
+          break;
+      }
+    }
+  }
+
+  private handleResize = (): void => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.camera.aspect = w / Math.max(h, 1);
+    this.player.updateViewportFov(w, h);
+    if (!this.hud.isGameStarted()) {
+      this.camera.fov = this.player.getBaseFov();
+    }
+    this.camera.updateProjectionMatrix();
+    const dpr = this.highQuality ? Math.min(window.devicePixelRatio || 1, 1.5) : 1.0;
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h);
+    this.composer.setSize(w, h);
+  };
+
+  private handleOrientationChange = (): void => {
+    this.handleResize();
+    window.setTimeout(this.handleResize, 120);
+  };
+
+  private updateTitleShowcaseCamera(elapsed: number): void {
+    const loopT = (elapsed * 0.032) % 1;
+    const smoothT = 0.5 - 0.5 * Math.cos(loopT * Math.PI * 2);
+    const camX = THREE.MathUtils.lerp(24.2, 18.6, smoothT);
+    const camZ = 9.45 + Math.sin(elapsed * 0.25) * 0.35;
+    const camY = 1.62 + Math.sin(elapsed * 0.55) * 0.04;
+
+    this.camera.position.set(camX, camY, camZ);
+    this.camera.lookAt(14.5, 1.72, 9.8 + Math.sin(elapsed * 0.18) * 0.8);
+    this.player.flashlight.visible = false;
+  }
+
+  private animate = (): void => {
+    this.rafId = requestAnimationFrame(this.animate);
+    const dt = this.clock.getDelta();
+    const elapsed = this.clock.elapsedTime;
+    const cluesFound = this.discoveredDigits.filter((d) => d !== null).length;
+
+    if (!this.hud.isGameStarted()) {
+      this.updateTitleShowcaseCamera(elapsed);
+      this.world.update(elapsed, this.camera.position, 0);
+      this.anomalies.update(dt, elapsed, this.director, 24.0, 9.5);
+    } else {
+      this.player.flashlight.visible = this.player.flashlightOn;
+      this.player.update(dt, elapsed);
+
+      const zone = this.world.getZoneAt(this.player.footPosition.x, this.player.footPosition.z);
+      if (zone.id !== this.currentZoneId) {
+        this.currentZoneId = zone.id;
+        this.hud.updateZoneDisplay(zone);
+      }
+
+      // Update 4-phase Director + BVH line-of-sight check for Raincoat shadow
+      const lookingAtRaincoat = this.anomalies.checkPlayerLookingAtRaincoat(
+        this.camera,
+        this.world.collider,
+        this.director
+      );
+      const events = this.director.update({
+        dt,
+        elapsedSec: elapsed,
+        playerX: this.player.footPosition.x,
+        playerZ: this.player.footPosition.z,
+        playerYaw: this.player.yaw,
+        zoneId: zone.id,
+        isMoving: this.player.isMoving,
+        isLookingAtRaincoat: lookingAtRaincoat,
+      });
+      if (events.length > 0) {
+        this.processDirectorEvents(events);
+      }
+
+      this.world.update(elapsed, this.player.footPosition, cluesFound);
+      this.anomalies.update(
+        dt,
+        elapsed,
+        this.director,
+        this.player.footPosition.x,
+        this.player.footPosition.z
+      );
+
+      // Sync Web Audio HRTF 3D Listener to Three.js camera
+      this.camera.getWorldDirection(this.camForwardScratch);
+      this.audio.updateListener(
+        this.camera.position,
+        this.camForwardScratch,
+        this.camUpScratch,
+        this.director.phase,
+        elapsed
+      );
+
+      this.hud.updateInteractPrompt(this.player.activeInteractable);
+    }
+
+    if (this.highQuality) {
+      this.composer.render(dt);
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
+  };
+
+  private exposeDebugHandle(): void {
+    const getSnapshot = (): MCPDebugSnapshot => ({
+      drawCalls: this.renderer.info.render.calls,
+      triangles: this.renderer.info.render.triangles,
+      activePointLights: this.world.dynamicLights.length,
+      highQuality: this.highQuality,
+      dpr: this.renderer.getPixelRatio(),
+      fov: Number(this.camera.fov.toFixed(1)),
+      aspect: Number(this.camera.aspect.toFixed(3)),
+      phase: this.director.phase,
+      zoneId: this.currentZoneId || 'zone1_entrance',
+      playerPos: {
+        x: Number(this.player.footPosition.x.toFixed(2)),
+        y: Number(this.camera.position.y.toFixed(2)),
+        z: Number(this.player.footPosition.z.toFixed(2)),
+      },
+    });
+    (window as unknown as { __MCP_DEBUG__: unknown }).__MCP_DEBUG__ = {
+      getSnapshot,
+      teleport: (x: number, z: number, yaw = 0) => {
+        this.player.footPosition.set(x, 0, z);
+        this.player.yaw = yaw;
+      },
+      toggleQuality: () => this.toggleQualityMode(),
+    };
+  }
+
+  public dispose(): void {
+    cancelAnimationFrame(this.rafId);
+    window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('orientationchange', this.handleOrientationChange);
+    window.visualViewport?.removeEventListener('resize', this.handleResize);
+    this.audio.dispose();
+    this.composer.dispose();
+    this.renderer.dispose();
+  }
+}

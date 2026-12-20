@@ -1,0 +1,769 @@
+{
+  "schemaVersion": "1.0.0",
+  "meta": {
+    "title": "尚鮮市場 01:44 AM",
+    "subtitle": "MCP Fresh — Tseung Kwan O Po Lam",
+    "dimensions": {
+      "width": 36,
+      "depth": 24,
+      "ceilingHeight": 4.0
+    },
+    "coordinateSystem": {
+      "origin": "North-West corner (0, 0, 0)",
+      "xAxis": "West (0) -> East (36)",
+      "zAxis": "North (0) -> South (24)",
+      "yAxis": "Floor (0) -> Exposed Industrial Ceiling (4.0)"
+    },
+    "player": {
+      "spawn": { "x": 30.6, "y": 1.62, "z": 5.0 },
+      "spawnYawRad": 1.5708,
+      "radius": 0.32,
+      "eyeHeight": 1.62,
+      "walkSpeed": 2.45,
+      "sprintSpeed": 3.55
+    },
+    "midnightTime": "01:44",
+    "escapeCodeDigits": 4
+  },
+  "microZones": [
+    {
+      "id": "zone1_entrance",
+      "index": 1,
+      "nameZh": "灰白立體花磚入口與手推車階梯區",
+      "nameEn": "Patterned Tile Entrance & Trolley Steps",
+      "bounds": { "minX": 24, "maxX": 36, "minZ": 0, "maxZ": 10 },
+      "floorStyle": "mall_stone_and_mat",
+      "ceilingStyle": "mall_cove_to_industrial",
+      "lighting": {
+        "dominantHex": "#1848F0",
+        "secondaryHex": "#6E541A",
+        "ambientHex": "#111622",
+        "fogHex": "#070A10",
+        "fogDensity": 0.055
+      },
+      "audioProfile": {
+        "baseHumHz": 50,
+        "reverb": "tiled_lobby",
+        "ambientTag": "lift_hydraulic_and_distant_street"
+      },
+      "midnightNotes": "商場金黃背光熄滅 80%；Lifting Platform 76 寶藍 LED 常亮；入口三連屏左雪花、中全黑、右停在 01:44；平面圖燈箱通電發亮。"
+    },
+    {
+      "id": "zone2_central_tcl",
+      "index": 2,
+      "nameZh": "中央扇形磚菜檔與三連藍屏 TCL 區",
+      "nameEn": "Central Radial Tile & Tri-Screen TCL Hub",
+      "bounds": { "minX": 12, "maxX": 24, "minZ": 0, "maxZ": 16 },
+      "floorStyle": "radial_medallion_and_checkered",
+      "ceilingStyle": "illustrated_panels_and_ducts",
+      "lighting": {
+        "dominantHex": "#0864F0",
+        "secondaryHex": "#E8CFA0",
+        "ambientHex": "#0A1324",
+        "fogHex": "#060B14",
+        "fogDensity": 0.052
+      },
+      "audioProfile": {
+        "baseHumHz": 60,
+        "reverb": "open_market_hall",
+        "ambientTag": "freezer_compressor_and_tv_static"
+      },
+      "midnightNotes": "三連藍屏 TCL 未關機，強烈電藍光倒映於同心圓扇形微濕地磚與黃色雪糕筒；明富凍肉壓縮機持續 60Hz 低鳴。"
+    },
+    {
+      "id": "zone3_roast_cooked",
+      "index": 3,
+      "nameZh": "燒味與熟食玻璃櫃區",
+      "nameEn": "Roast Meat & Cooked Food Showcase Arcade",
+      "bounds": { "minX": 24, "maxX": 36, "minZ": 10, "maxZ": 24 },
+      "floorStyle": "checkered_warm_wet",
+      "ceilingStyle": "exposed_ducts_and_spots",
+      "lighting": {
+        "dominantHex": "#9E6518",
+        "secondaryHex": "#4C5488",
+        "ambientHex": "#16110B",
+        "fogHex": "#090806",
+        "fogDensity": 0.06
+      },
+      "audioProfile": {
+        "baseHumHz": 55,
+        "reverb": "glass_arcade",
+        "ambientTag": "exhaust_hood_and_hollow_hooks"
+      },
+      "midnightNotes": "泰富海南雞 M102 僅中央藍紫餐牌亮起，空雞鉤微晃；潮興滷味中式紅格櫃殘留低瓦昏黃保溫燈，營業時間 08:00-19:15 告示在深夜格外違常。"
+    },
+    {
+      "id": "zone4_butcher_pink",
+      "index": 4,
+      "nameZh": "桃紅豬肉燈鮮肉檔區",
+      "nameEn": "Magenta Pork-Lamp Fresh Butcher Core",
+      "bounds": { "minX": 0, "maxX": 12, "minZ": 8, "maxZ": 16 },
+      "floorStyle": "checkered_warm_drain_strips",
+      "ceilingStyle": "exposed_ducts_and_cctv_cluster",
+      "lighting": {
+        "dominantHex": "#A81E58",
+        "secondaryHex": "#73CFDC",
+        "ambientHex": "#1A0A12",
+        "fogHex": "#0C0509",
+        "fogDensity": 0.068
+      },
+      "audioProfile": {
+        "baseHumHz": 120,
+        "reverb": "wet_tiled_butcher",
+        "ambientTag": "ballast_buzz_and_metal_hook_clink"
+      },
+      "midnightNotes": "友信興（友誠興）與同興鮮肉數盞桃紅豬肉燈未關，映照原木圓砧板、人造草皮肉檯與高身反光玻璃；浩賢蔬菜頂部 5 部 CCTV 紅外點亮。"
+    },
+    {
+      "id": "zone5_sundries_alley",
+      "index": 5,
+      "nameZh": "高密度雜貨／拖鞋／鮮菓窄巷",
+      "nameEn": "High-Density Sundries, Slippers & Fruit Alley",
+      "bounds": { "minX": 0, "maxX": 12, "minZ": 0, "maxZ": 8 },
+      "floorStyle": "checkered_narrow_drains",
+      "ceilingStyle": "low_duct_narrow_pendants",
+      "lighting": {
+        "dominantHex": "#9A7D3A",
+        "secondaryHex": "#3A5422",
+        "ambientHex": "#0E0D0A",
+        "fogHex": "#060605",
+        "fogDensity": 0.082
+      },
+      "audioProfile": {
+        "baseHumHz": 48,
+        "reverb": "cluttered_narrow_alley",
+        "ambientTag": "plastic_bag_rustle_and_slow_fan"
+      },
+      "midnightNotes": "最狹窄窒息之窄巷，幾乎全暗僅靠手電筒與遠處龍興微光；滿牆鐵絲網底衫與巨型橙膠袋拉出人形長影；紅黃馬賽克柱壓縮視野。"
+    },
+    {
+      "id": "zone6_utility_forbidden",
+      "index": 6,
+      "nameZh": "青綠籠燈機房與管理處禁區",
+      "nameEn": "Teal Cage-Lamp Plant Room & Management Wing",
+      "bounds": { "minX": 0, "maxX": 24, "minZ": 16, "maxZ": 24 },
+      "floorStyle": "checkered_to_grey_terrazzo",
+      "ceilingStyle": "heavy_pipes_and_exit_boxes",
+      "lighting": {
+        "dominantHex": "#00945C",
+        "secondaryHex": "#876413",
+        "ambientHex": "#081210",
+        "fogHex": "#040A08",
+        "fogDensity": 0.075
+      },
+      "audioProfile": {
+        "baseHumHz": 42,
+        "reverb": "concrete_service_corridor",
+        "ambientTag": "ac_plant_rumble_and_9s_faucet_drip"
+      },
+      "midnightNotes": "青綠鐵絲籠吊燈照向白陶瓷洗手盆（每9秒滴水）；雙扇灰色重型鋼門旁透出洗手間暗黃門縫光；冷氣機房低頻共振，西南角緊急出口翠綠燈箱指引逃生。"
+    }
+  ],
+  "blocks": [
+    {
+      "id": "b_z5_north_longhing",
+      "zoneId": "zone5_sundries_alley",
+      "stallCodes": ["M32", "M33", "M35"],
+      "signName": "龍興",
+      "secondarySign": "唐記包點・巧膳",
+      "kind": "perimeter_stall",
+      "bounds": { "minX": 2.0, "maxX": 7.0, "minZ": 0.0, "maxZ": 2.2, "height": 3.4 },
+      "signFace": "south",
+      "corrugatedColors": ["#152549", "#4B7505"],
+      "tileStyle": "warm_mosaic",
+      "hasRollerShutter": false,
+      "shutterDropRatio": 0.35,
+      "cageLightColors": ["#D4A138", "#B82838"]
+    },
+    {
+      "id": "b_z5_north_m36_m62",
+      "zoneId": "zone5_sundries_alley",
+      "stallCodes": ["M36", "M62"],
+      "signName": "富源",
+      "kind": "perimeter_stall",
+      "bounds": { "minX": 7.0, "maxX": 11.6, "minZ": 0.0, "maxZ": 2.2, "height": 3.4 },
+      "signFace": "south",
+      "corrugatedColors": ["#4B7505", "#810C03"],
+      "tileStyle": "red_yellow_mosaic",
+      "hasRollerShutter": true,
+      "shutterDropRatio": 0.7
+    },
+    {
+      "id": "b_z2_north_pharmacy",
+      "zoneId": "zone2_central_tcl",
+      "stallCodes": ["M77", "M85", "M90"],
+      "signName": "德生中西藥行",
+      "secondarySign": "麵食文化",
+      "kind": "shuttered_stall",
+      "bounds": { "minX": 13.6, "maxX": 22.6, "minZ": 0.0, "maxZ": 2.2, "height": 3.4 },
+      "signFace": "south",
+      "corrugatedColors": ["#152549", "#810C03", "#4B7505"],
+      "tileStyle": "charcoal_metal",
+      "hasRollerShutter": true,
+      "shutterDropRatio": 1.0
+    },
+    {
+      "id": "b_z1_north_haitiantang",
+      "zoneId": "zone1_entrance",
+      "stallCodes": ["M99"],
+      "signName": "海天堂",
+      "kind": "perimeter_stall",
+      "bounds": { "minX": 25.2, "maxX": 29.2, "minZ": 0.0, "maxZ": 2.6, "height": 3.5 },
+      "signFace": "south",
+      "corrugatedColors": ["#810C03", "#4B7505"],
+      "tileStyle": "charcoal_metal",
+      "hasRollerShutter": true,
+      "shutterDropRatio": 0.85,
+      "stallTag": "M99"
+    },
+    {
+      "id": "b_z1_pattern_pillar",
+      "zoneId": "zone1_entrance",
+      "stallCodes": ["ENTRANCE_L"],
+      "signName": "SELECTED FOOD 精肉",
+      "kind": "pillar",
+      "bounds": { "minX": 32.4, "maxX": 35.6, "minZ": 1.2, "maxZ": 3.6, "height": 3.9 },
+      "signFace": "west",
+      "tileStyle": "retro_3d_patterned_tile",
+      "specialFixture": "selected_food_chiller_and_3d_tiles"
+    },
+    {
+      "id": "b_z1_lift_76",
+      "zoneId": "zone1_entrance",
+      "stallCodes": ["LIFT_76"],
+      "signName": "升降平台 76",
+      "kind": "lift_platform",
+      "bounds": { "minX": 32.4, "maxX": 35.8, "minZ": 6.4, "maxZ": 9.4, "height": 2.4 },
+      "signFace": "west",
+      "tileStyle": "brushed_stainless_and_glass",
+      "specialFixture": "lifting_platform_76_trolleys_blue_led"
+    },
+    {
+      "id": "b_z1_floorplan_kiosk",
+      "zoneId": "zone1_entrance",
+      "stallCodes": ["MAP_LIGHTBOX"],
+      "signName": "尚鮮市場 平面圖",
+      "kind": "pillar",
+      "bounds": { "minX": 25.6, "maxX": 27.6, "minZ": 4.4, "maxZ": 5.6, "height": 2.5 },
+      "signFace": "east",
+      "tileStyle": "charcoal_metal",
+      "specialFixture": "official_floorplan_lightbox"
+    },
+    {
+      "id": "b_z5_west_loading",
+      "zoneId": "zone5_sundries_alley",
+      "stallCodes": ["LOADING"],
+      "signName": "上落貨區",
+      "kind": "utility_room",
+      "bounds": { "minX": 0.0, "maxX": 1.8, "minZ": 0.0, "maxZ": 5.2, "height": 3.6 },
+      "signFace": "east",
+      "tileStyle": "concrete_shutter",
+      "hasRollerShutter": true,
+      "shutterDropRatio": 1.0
+    },
+    {
+      "id": "b_z4_west_m01_m05",
+      "zoneId": "zone4_butcher_pink",
+      "stallCodes": ["M01", "M02", "M03", "M05"],
+      "signName": "側門入口",
+      "kind": "shuttered_stall",
+      "bounds": { "minX": 0.0, "maxX": 1.8, "minZ": 6.0, "maxZ": 15.6, "height": 3.4 },
+      "signFace": "east",
+      "corrugatedColors": ["#152549", "#4B7505"],
+      "tileStyle": "charcoal_metal",
+      "hasRollerShutter": true,
+      "shutterDropRatio": 1.0
+    },
+    {
+      "id": "b_z6_west_main_glass",
+      "zoneId": "zone6_utility_forbidden",
+      "stallCodes": ["MAIN_ENTRANCE"],
+      "signName": "大門入口",
+      "kind": "utility_room",
+      "bounds": { "minX": 0.0, "maxX": 1.8, "minZ": 16.6, "maxZ": 19.6, "height": 3.6 },
+      "signFace": "east",
+      "tileStyle": "retro_3d_patterned_tile",
+      "specialFixture": "locked_glass_door_caution_sticker"
+    },
+    {
+      "id": "b_z5_rifeng_tofu",
+      "zoneId": "zone5_sundries_alley",
+      "stallCodes": ["M07", "M08", "M10"],
+      "signName": "日豐豆品",
+      "kind": "island_stall",
+      "bounds": { "minX": 3.6, "maxX": 7.0, "minZ": 4.0, "maxZ": 7.8, "height": 3.2 },
+      "signFace": "east",
+      "corrugatedColors": ["#4B7505", "#810C03"],
+      "tileStyle": "red_yellow_mosaic",
+      "cageLightColors": ["#D4A138", "#B82838"],
+      "specialFixture": "tofu_counter_uk_socket_1dollar_sticker"
+    },
+    {
+      "id": "b_z5_sundries_singxin",
+      "zoneId": "zone5_sundries_alley",
+      "stallCodes": ["M09", "M11", "M12"],
+      "signName": "誠信鮮菓",
+      "secondarySign": "平價家品雜貨",
+      "kind": "island_stall",
+      "bounds": { "minX": 8.8, "maxX": 11.6, "minZ": 4.0, "maxZ": 7.8, "height": 3.2 },
+      "signFace": "west",
+      "corrugatedColors": ["#152549", "#4B7505", "#810C03"],
+      "tileStyle": "red_yellow_mosaic",
+      "cageLightColors": ["#00945C"],
+      "specialFixture": "wire_mesh_slippers_hanging_shirts_stepladder"
+    },
+    {
+      "id": "b_z4_tonghing_haoyin",
+      "zoneId": "zone4_butcher_pink",
+      "stallCodes": ["M15", "M16", "M17", "M18", "M19"],
+      "signName": "同興鮮肉",
+      "secondarySign": "浩賢蔬菜",
+      "kind": "island_stall",
+      "bounds": { "minX": 3.6, "maxX": 7.0, "minZ": 10.6, "maxZ": 15.0, "height": 3.2 },
+      "signFace": "east",
+      "corrugatedColors": ["#152549", "#4B7505", "#810C03"],
+      "tileStyle": "red_yellow_mosaic",
+      "hasGlassPartition": true,
+      "cageLightColors": ["#B82838", "#00945C", "#D4A138"],
+      "specialFixture": "faux_grass_meat_counter_5x_cctv_handwritten_veg"
+    },
+    {
+      "id": "b_z4_youshinhing_butcher",
+      "zoneId": "zone4_butcher_pink",
+      "stallCodes": ["M20", "M21", "M22", "M25", "M26", "M27"],
+      "signName": "友誠興",
+      "secondarySign": "友信興鮮肉",
+      "kind": "island_stall",
+      "bounds": { "minX": 8.8, "maxX": 11.6, "minZ": 10.6, "maxZ": 15.0, "height": 3.2 },
+      "signFace": "east",
+      "corrugatedColors": ["#152549", "#810C03", "#4B7505"],
+      "tileStyle": "pink_terracotta_mosaic",
+      "cageLightColors": ["#B82838", "#00945C"],
+      "specialFixture": "pink_pork_lamps_black_pig_banner_wood_chopping_block_sink"
+    },
+    {
+      "id": "b_z2_sunfat_veg",
+      "zoneId": "zone2_central_tcl",
+      "stallCodes": ["M37", "M38", "M39"],
+      "signName": "順發蔬菜",
+      "kind": "island_stall",
+      "bounds": { "minX": 13.6, "maxX": 16.6, "minZ": 4.0, "maxZ": 7.2, "height": 3.2 },
+      "signFace": "east",
+      "corrugatedColors": ["#4B7505", "#152549"],
+      "tileStyle": "warm_mosaic",
+      "hasGlassPartition": true,
+      "cageLightColors": ["#00945C", "#D4A138"],
+      "specialFixture": "open_chiller_1dollar_rattan_baskets"
+    },
+    {
+      "id": "b_z2_mingfu_frozen",
+      "zoneId": "zone2_central_tcl",
+      "stallCodes": ["M63", "M66", "M78", "M79"],
+      "signName": "明富凍肉",
+      "kind": "island_stall",
+      "bounds": { "minX": 19.6, "maxX": 22.6, "minZ": 4.0, "maxZ": 7.2, "height": 3.2 },
+      "signFace": "south",
+      "corrugatedColors": ["#810C03", "#4B7505"],
+      "tileStyle": "warm_mosaic",
+      "hasGlassPartition": true,
+      "cageLightColors": ["#B82838", "#D4A138"],
+      "specialFixture": "oak_freezer_metal_latches_sauce_shelf"
+    },
+    {
+      "id": "b_z2_sanying_fruit",
+      "zoneId": "zone2_central_tcl",
+      "stallCodes": ["M50", "M51", "M65", "M67"],
+      "signName": "新盈",
+      "secondarySign": "日日鮮",
+      "kind": "island_stall",
+      "bounds": { "minX": 13.6, "maxX": 16.4, "minZ": 11.8, "maxZ": 15.0, "height": 3.2 },
+      "signFace": "north",
+      "corrugatedColors": ["#810C03", "#4B7505"],
+      "tileStyle": "pink_terracotta_mosaic",
+      "cageLightColors": ["#B82838", "#D4A138"],
+      "specialFixture": "produce_island_tarped_foam_boxes"
+    },
+    {
+      "id": "b_z2_yilin_dry",
+      "zoneId": "zone2_central_tcl",
+      "stallCodes": ["M80", "M81", "M82"],
+      "signName": "以琳",
+      "secondarySign": "青禾食品",
+      "kind": "island_stall",
+      "bounds": { "minX": 19.8, "maxX": 22.6, "minZ": 11.8, "maxZ": 15.0, "height": 3.2 },
+      "signFace": "north",
+      "corrugatedColors": ["#4B7505", "#152549"],
+      "tileStyle": "warm_mosaic",
+      "cageLightColors": ["#00945C"],
+      "specialFixture": "herbs_poster_mosaic_pillar"
+    },
+    {
+      "id": "b_z3_chaohing_roast",
+      "zoneId": "zone3_roast_cooked",
+      "stallCodes": ["M86", "M87", "M88", "M91", "M92", "M93"],
+      "signName": "潮興滷味",
+      "secondarySign": "汕頭獅頭鵝",
+      "kind": "island_stall",
+      "bounds": { "minX": 25.2, "maxX": 29.4, "minZ": 10.6, "maxZ": 15.0, "height": 3.2 },
+      "signFace": "west",
+      "corrugatedColors": ["#810C03", "#4B7505"],
+      "tileStyle": "chinese_red_lattice",
+      "hasGlassPartition": true,
+      "cageLightColors": ["#D4A138"],
+      "specialFixture": "roast_glass_cabinet_hooks_giant_block_brine_pot"
+    },
+    {
+      "id": "b_z3_taifu_m102",
+      "zoneId": "zone3_roast_cooked",
+      "stallCodes": ["M101", "M102"],
+      "signName": "泰富海南雞",
+      "secondarySign": "M101 雜糧乾貨",
+      "kind": "perimeter_stall",
+      "bounds": { "minX": 32.0, "maxX": 35.8, "minZ": 10.6, "maxZ": 16.4, "height": 3.5 },
+      "signFace": "west",
+      "corrugatedColors": ["#1B1B1B"],
+      "tileStyle": "white_subway_and_yellow_mosaic",
+      "hasGlassPartition": true,
+      "stallTag": "M102",
+      "specialFixture": "five_panel_menu_lightbox_chicken_hooks_electrical_box"
+    },
+    {
+      "id": "b_z3_mak_bakery",
+      "zoneId": "zone3_roast_cooked",
+      "stallCodes": ["M96", "M97", "M98", "M103", "M105"],
+      "signName": "麥工坊",
+      "kind": "island_stall",
+      "bounds": { "minX": 25.2, "maxX": 29.4, "minZ": 17.2, "maxZ": 21.4, "height": 3.2 },
+      "signFace": "west",
+      "corrugatedColors": ["#4B7505", "#810C03"],
+      "tileStyle": "warm_mosaic",
+      "hasGlassPartition": true,
+      "specialFixture": "bakery_glass_showcase_pink_oval_sign"
+    },
+    {
+      "id": "b_z3_se_shuttered",
+      "zoneId": "zone3_roast_cooked",
+      "stallCodes": ["M106", "M107", "M108"],
+      "signName": "泰靚滷味",
+      "kind": "shuttered_stall",
+      "bounds": { "minX": 32.0, "maxX": 35.8, "minZ": 17.2, "maxZ": 23.8, "height": 3.4 },
+      "signFace": "west",
+      "corrugatedColors": ["#152549", "#4B7505"],
+      "tileStyle": "charcoal_metal",
+      "hasRollerShutter": true,
+      "shutterDropRatio": 1.0
+    },
+    {
+      "id": "b_z6_shuttered_sw",
+      "zoneId": "zone6_utility_forbidden",
+      "stallCodes": ["M28", "M29", "M30", "M31"],
+      "signName": "明富",
+      "kind": "shuttered_stall",
+      "bounds": { "minX": 3.6, "maxX": 11.4, "minZ": 17.2, "maxZ": 19.4, "height": 3.3 },
+      "signFace": "north",
+      "corrugatedColors": ["#1B1B1B", "#4B7505"],
+      "tileStyle": "charcoal_metal",
+      "hasRollerShutter": true,
+      "shutterDropRatio": 1.0
+    },
+    {
+      "id": "b_z6_steel_doors_restroom",
+      "zoneId": "zone6_utility_forbidden",
+      "stallCodes": ["M57", "M60", "WC_MID"],
+      "signName": "洗手間",
+      "kind": "utility_room",
+      "bounds": { "minX": 13.6, "maxX": 18.2, "minZ": 17.2, "maxZ": 19.4, "height": 3.5 },
+      "signFace": "west",
+      "tileStyle": "grey_steel_doors_and_yellow_slit",
+      "cageLightColors": ["#00945C"],
+      "specialFixture": "double_grey_steel_doors_exit_sign_dim_yellow_restroom_slit"
+    },
+    {
+      "id": "b_z6_storage",
+      "zoneId": "zone6_utility_forbidden",
+      "stallCodes": ["M73", "M75", "STORAGE"],
+      "signName": "儲物倉",
+      "kind": "utility_room",
+      "bounds": { "minX": 19.8, "maxX": 22.8, "minZ": 17.2, "maxZ": 19.4, "height": 3.4 },
+      "signFace": "north",
+      "tileStyle": "concrete_shutter",
+      "hasRollerShutter": true,
+      "shutterDropRatio": 1.0
+    },
+    {
+      "id": "b_z6_west_restroom",
+      "zoneId": "zone6_utility_forbidden",
+      "stallCodes": ["WC_WEST"],
+      "signName": "洗手間",
+      "kind": "utility_room",
+      "bounds": { "minX": 3.4, "maxX": 7.6, "minZ": 21.4, "maxZ": 24.0, "height": 3.5 },
+      "signFace": "north",
+      "tileStyle": "grey_steel_doors_and_yellow_slit",
+      "specialFixture": "dim_yellow_restroom_doorway_socket"
+    },
+    {
+      "id": "b_z6_management",
+      "zoneId": "zone6_utility_forbidden",
+      "stallCodes": ["MGMT"],
+      "signName": "管理處",
+      "kind": "utility_room",
+      "bounds": { "minX": 7.8, "maxX": 13.2, "minZ": 21.4, "maxZ": 24.0, "height": 3.5 },
+      "signFace": "north",
+      "tileStyle": "charcoal_metal",
+      "specialFixture": "management_office_dark_window_red_led"
+    },
+    {
+      "id": "b_z6_ac_plant",
+      "zoneId": "zone6_utility_forbidden",
+      "stallCodes": ["AC_PLANT"],
+      "signName": "冷氣機房",
+      "kind": "utility_room",
+      "bounds": { "minX": 13.4, "maxX": 19.8, "minZ": 21.4, "maxZ": 24.0, "height": 3.5 },
+      "signFace": "north",
+      "tileStyle": "grey_steel_doors_and_yellow_slit",
+      "specialFixture": "ac_plant_louver_steel_door_power_breaker"
+    },
+    {
+      "id": "b_z6_south_shutter",
+      "zoneId": "zone6_utility_forbidden",
+      "stallCodes": ["M61"],
+      "signName": "機房通道",
+      "kind": "shuttered_stall",
+      "bounds": { "minX": 20.0, "maxX": 24.0, "minZ": 21.4, "maxZ": 24.0, "height": 3.5 },
+      "signFace": "north",
+      "tileStyle": "concrete_shutter",
+      "hasRollerShutter": true,
+      "shutterDropRatio": 1.0
+    }
+  ],
+  "landmarks": [
+    {
+      "id": "lm_entrance_tri_screens",
+      "zoneId": "zone1_entrance",
+      "type": "overhead_tri_screens",
+      "position": { "x": 29.0, "y": 3.15, "z": 5.0 },
+      "rotationY": 1.5708,
+      "details": "左屏「復興粥粉麵專家」雪花定格、中屏全黑、右屏 Android 系統介面顯示 01:44"
+    },
+    {
+      "id": "lm_central_radial_floor",
+      "zoneId": "zone2_central_tcl",
+      "type": "radial_mosaic_medallion",
+      "position": { "x": 18.1, "y": 0.005, "z": 9.5 },
+      "radius": 3.2,
+      "details": "中央十字路口同心圓扇形小方磚拼花，反光承接上方三連藍屏電藍光"
+    },
+    {
+      "id": "lm_central_tri_tcl",
+      "zoneId": "zone2_central_tcl",
+      "type": "tri_screen_blue_tcl",
+      "position": { "x": 18.1, "y": 3.15, "z": 9.5 },
+      "rotationY": 0.35,
+      "colorHex": "#0864F0",
+      "details": "三連無邊框 TCL 藍屏電視陣列，為 Zone 2 唯一高飽和冷電藍主光源"
+    },
+    {
+      "id": "lm_yellow_cones",
+      "zoneId": "zone2_central_tcl",
+      "type": "wet_floor_cones",
+      "instances": [
+        { "x": 16.9, "y": 0.0, "z": 9.9, "rotationY": 0.4 },
+        { "x": 14.5, "y": 0.0, "z": 8.4, "rotationY": -0.25 }
+      ],
+      "colorHex": "#E2B01E",
+      "details": "兩支黃色四面錐體防滑雪糕筒"
+    },
+    {
+      "id": "lm_foam_box_stacks",
+      "zoneId": "zone2_central_tcl",
+      "type": "foam_box_cluster",
+      "instances": [
+        { "x": 13.9, "y": 0.0, "z": 11.1, "stackCount": 4, "stamp": "M2" },
+        { "x": 19.3, "y": 0.0, "z": 10.7, "stackCount": 2, "stamp": "M2" },
+        { "x": 14.1, "y": 0.0, "z": 7.6, "stackCount": 3, "stamp": "Sunkist" }
+      ]
+    },
+    {
+      "id": "lm_illustrated_ceiling_run",
+      "zoneId": "zone2_central_tcl",
+      "type": "illustrated_ceiling_panels",
+      "bounds": { "minX": 17.0, "maxX": 25.0, "minZ": 2.4, "maxZ": 14.8 },
+      "heightY": 3.75,
+      "details": "復古單色線描食材與香港舊報紙版畫風格吊板"
+    },
+    {
+      "id": "lm_zone4_cctv_array",
+      "zoneId": "zone4_butcher_pink",
+      "type": "cctv_cluster",
+      "instances": [
+        { "x": 7.4, "y": 3.45, "z": 10.9 },
+        { "x": 8.5, "y": 3.45, "z": 11.4 },
+        { "x": 7.4, "y": 3.45, "z": 13.6 },
+        { "x": 11.5, "y": 3.45, "z": 14.8 },
+        { "x": 11.9, "y": 3.45, "z": 12.1 }
+      ],
+      "details": "5 部白色 CCTV 鏡頭配微亮紅外線紅點"
+    },
+    {
+      "id": "lm_zone6_teal_cage_sink",
+      "zoneId": "zone6_utility_forbidden",
+      "type": "teal_cage_lamp_alcove",
+      "position": { "x": 12.0, "y": 2.95, "z": 15.6 },
+      "colorHex": "#00945C",
+      "details": "Zone 4 與 Zone 6 交界處之青綠鐵絲籠吊燈，單獨照亮白陶瓷洗手盆與滴水喉"
+    },
+    {
+      "id": "lm_emergency_exit_door",
+      "zoneId": "zone6_utility_forbidden",
+      "type": "emergency_exit",
+      "position": { "x": 0.15, "y": 0.0, "z": 21.8 },
+      "rotationY": 1.5708,
+      "colorHex": "#19D96B",
+      "details": "西南角緊急出口 Emergency exit：翠綠燈箱、電子密碼鎖與推桿逃生門"
+    }
+  ],
+  "interactables": [
+    {
+      "id": "int_floorplan_lightbox",
+      "zoneId": "zone1_entrance",
+      "type": "inspect_map",
+      "position": { "x": 27.8, "y": 1.45, "z": 5.0 },
+      "radius": 2.4,
+      "promptZh": "查看平面圖",
+      "titleZh": "新都城尚鮮市場官方平面圖",
+      "bodyZh": "東北弧形入口玻璃門已被鎖死。紅星標註「閣下在此」，但圖上西南角【緊急出口】亮起唯一綠燈。必須恢復【冷氣機房】供電並取得 4 位數保安密碼。",
+      "unlocksMapOverlay": true
+    },
+    {
+      "id": "int_lift_76_notice",
+      "zoneId": "zone1_entrance",
+      "type": "clue",
+      "position": { "x": 32.1, "y": 1.35, "z": 7.9 },
+      "radius": 2.2,
+      "promptZh": "檢視升降平台 76 告示",
+      "titleZh": "升降平台 76 — 保安手寫備忘",
+      "bodyZh": "「如須協助請致電 2481 8525」。貼紙角落被人用紅筆寫上細字：『密碼第 1 位＝凌晨停擺嗰個鐘頭嘅個位數（01:44 → 1）。唔好望入口塊中屏。』",
+      "clueDigitIndex": 0,
+      "clueDigitValue": "1"
+    },
+    {
+      "id": "int_tcl_logbook",
+      "zoneId": "zone2_central_tcl",
+      "type": "clue",
+      "position": { "x": 16.9, "y": 0.9, "z": 9.9 },
+      "radius": 2.4,
+      "promptZh": "檢視雪糕筒旁巡更簿",
+      "titleZh": "中央十字路口 — 凌晨巡更紀錄",
+      "bodyZh": "浸濕嘅巡更紙黏喺發泡膠箱邊：『01:44 三連 TCL 藍屏拔咗插蘇都仲著緊。清潔阿姐留低兩支雪糕筒就無影。密碼第 2 位＝01:44 嘅十位分鐘數（4）。』",
+      "clueDigitIndex": 1,
+      "clueDigitValue": "4"
+    },
+    {
+      "id": "int_taifu_m102_panel",
+      "zoneId": "zone3_roast_cooked",
+      "type": "clue",
+      "position": { "x": 31.7, "y": 1.4, "z": 13.5 },
+      "radius": 2.4,
+      "promptZh": "檢視泰富海南雞 M102 玻璃櫃",
+      "titleZh": "泰富海南雞 M102 / 汕頭獅頭鵝對廊紀錄",
+      "bodyZh": "『所有雞 $100/一隻，售完即止』貼紙背後壓住一張潮興滷味月曆紙：『08:00 至 19:15 收市後嚴禁留人。櫃入面啲鉤自己郁。密碼第 3 位＝門牌上嘅 4（01:44 → 4）。』",
+      "clueDigitIndex": 2,
+      "clueDigitValue": "4"
+    },
+    {
+      "id": "int_butcher_scale",
+      "zoneId": "zone4_butcher_pink",
+      "type": "clue",
+      "position": { "x": 11.9, "y": 1.15, "z": 12.8 },
+      "radius": 2.4,
+      "promptZh": "檢視友誠興砧板與電子磅",
+      "titleZh": "友誠興鮮肉檔 — 異常磅數",
+      "bodyZh": "沾滿深暗水漬嘅厚木砧板旁貼住「FRESH MEAT FOR SALE 新鮮肉出售」同「如需膠袋 每個$1」。空無一物嘅電子磅綠燈靜止顯示『0.000』……下一秒跳成『0.007 kg』——密碼第 4 位係『7』。",
+      "clueDigitIndex": 3,
+      "clueDigitValue": "7"
+    },
+    {
+      "id": "int_sundries_key",
+      "zoneId": "zone5_sundries_alley",
+      "type": "item",
+      "itemId": "ac_plant_key",
+      "position": { "x": 8.4, "y": 1.1, "z": 5.8 },
+      "radius": 2.2,
+      "promptZh": "拾取冷氣機房銅匙",
+      "titleZh": "冷氣機房銅匙",
+      "bodyZh": "喺掛滿透明膠袋底衫同藍拖鞋嘅鐵絲網深處、銀色鋁梯踏板上搵到一條掛住「冷氣機房」膠牌嘅舊銅匙。頭頂巨型橙膠袋喺冷氣風下微微轉動。"
+    },
+    {
+      "id": "int_ac_plant_breaker",
+      "zoneId": "zone6_utility_forbidden",
+      "type": "breaker",
+      "requiresItemId": "ac_plant_key",
+      "position": { "x": 16.5, "y": 1.45, "z": 21.1 },
+      "radius": 2.4,
+      "promptZh": "推開機房門（重啟總掣）",
+      "lockedMessageZh": "冷氣機房灰色鋼門已上鎖，需要喺西北面雜貨窄巷搵返「冷氣機房銅匙」。",
+      "titleZh": "冷氣機房總掣已重啟",
+      "bodyZh": "推開灰色鋼門並推上紅柄斷路器後，走廊深處傳來沉重繼電器「咔嗒」聲。西南角【緊急出口】密碼鎖已重新通電。"
+    },
+    {
+      "id": "int_management_window",
+      "zoneId": "zone6_utility_forbidden",
+      "type": "lore",
+      "position": { "x": 10.5, "y": 1.4, "z": 21.1 },
+      "radius": 2.2,
+      "promptZh": "進入管理處取緊急出口鑰匙卡",
+      "titleZh": "管理處值班室",
+      "bodyZh": "全黑嘅值班室玻璃內只剩一點紅色待機燈。檯面攤開住一張印住『01:44 AM 尚鮮市場清場紀錄』嘅表格，簽名欄係空白嘅。"
+    },
+    {
+      "id": "int_emergency_exit",
+      "zoneId": "zone6_utility_forbidden",
+      "type": "exit_keypad",
+      "position": { "x": 1.2, "y": 1.35, "z": 21.8 },
+      "radius": 2.4,
+      "promptZh": "解鎖緊急出口",
+      "requiredCode": "1447",
+      "requiresBreaker": true,
+      "titleZh": "緊急出口 Emergency Exit",
+      "bodyZh": "輸入 4 位數逃生密碼以解開西南角緊急出口防盜門。"
+    }
+  ],
+  "anomalies": [
+    {
+      "id": "anom_extra_red_star",
+      "zoneId": "zone1_entrance",
+      "triggerCondition": "cluesFound >= 2",
+      "description": "官方平面圖燈箱悄悄多出一粒不應存在的第二粒紅星，位置緩慢靠近玩家所在區（零突發聲效）。"
+    },
+    {
+      "id": "anom_tcl_blue_flicker",
+      "zoneId": "zone2_central_tcl",
+      "triggerCondition": "enterZone",
+      "description": "三連藍屏 TCL 每 28–45 秒出現一次 0.6 秒無聲水平雜訊條紋，地面藍光微幅跳動。"
+    },
+    {
+      "id": "anom_roast_hook_sway",
+      "zoneId": "zone3_roast_cooked",
+      "triggerCondition": "enterZone",
+      "description": "泰富海南雞與潮興滷味空置玻璃櫃內的不鏽鋼鐵鉤在無風下同步極慢擺動。"
+    },
+    {
+      "id": "anom_butcher_scale_jump",
+      "zoneId": "zone4_butcher_pink",
+      "triggerCondition": "inspect_int_butcher_scale",
+      "description": "空無一物的鮮肉檔電子磅短暫跳出『58.40 kg』後瞬間歸零回『0.007 kg』。"
+    },
+    {
+      "id": "anom_sundries_shadow_fan",
+      "zoneId": "zone5_sundries_alley",
+      "triggerCondition": "enterZone",
+      "description": "雜貨窄巷斷電掛牆電扇受氣流推動極緩慢旋轉，懸掛膠袋底衫在手電光下投出疑似人影。"
+    },
+    {
+      "id": "anom_yellow_doorway_drip",
+      "zoneId": "zone6_utility_forbidden",
+      "triggerCondition": "enterZone",
+      "description": "青綠籠燈下白陶瓷洗手盆每 9 秒清脆滴水一聲；暗黃洗手間門縫抽氣扇聲在玩家逼近時驟停 3 秒。"
+    }
+  ]
+}
