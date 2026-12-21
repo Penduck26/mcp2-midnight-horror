@@ -1,6 +1,6 @@
 # 《尚鮮市場 01:44 AM》開發進度與架構狀態（STATE）
 
-> **最後更新**：2026-12-20（**畫面升級第一階段：PBR 貼圖＋離線 3-Bounce GI 烘焙＋2.5D 街市血肉資產已完成；Elevated Horror 4 階段邏輯與 HRTF 聲學維持不變**）
+> **最後更新**：2026-12-21（**正交 Photo-PBR 立面化＋消滅幾何玩具＋高密度 3D 管線／道具＋AgX 電影後期＋物理濕紅 Shader 已完成，待階段二獨立模型 10-to-1 審片與部署**）
 
 ---
 
@@ -59,3 +59,31 @@
 | 動態光源 | 最多 6 盞池化 PointLight＋手電筒 SpotLight＋1 盞補光 PointLight ≤ 8 |
 | 私隱 | 用戶 4 張街市參考相只存於臨時上傳區，未入倉庫；`.gitignore` 排除 `upload/`、`raw-refs/`、`tmp-refs/` |
 | 未做／待實機回饋 | 暗紅血水濕漬濃度、水窪覆蓋率、肉類貼圖細節，待手機實機試玩後微調 |
+
+---
+
+## 5. 正交 Photo-PBR 立面化與物理濕紅升級（待階段二 10-to-1 審片）
+
+| 項目 | 內容 |
+| :--- | :--- |
+| 10 張靶心逐一對位表 | [TEN_TARGETS_LOCK.md](file:///home/antigravity/Penduck26/mcp2-midnight-horror/docs/TEN_TARGETS_LOCK.md)（已拼合檢視 10 合 1 總覽圖 `scratch/all_10_targets_grid.jpg`，並鎖死 10 個同角度相機位至 `window.__DEBUG_CAMERA_SHOTS`） |
+| 新增 4 套 1K WebP PBR 圖集 | 由 `scripts/buildPhase1Atlases.py` 導出（嚴格保留原有 15 套 Poly Haven 與 `organic_stock_1k` 不覆蓋）：<br>• `horror_props_atlas`（187 KB，2×2 去背：超啞光 `roughness: 0.96` 暗影屠夫、透光皺摺紅橙膠袋、掛鉤髒黑水靴、工衣圍裙）<br>• `facade_atlas_a`（598 KB，2×2 正交立面：機房洗手盆灰鐵門、雜貨巷鐵網掛靴、做舊木凍房門、灰褐防火雙門＋消防喉轆）<br>• `facade_atlas_b`（584 KB，2×2 正交立面：暗檔口疊發泡膠箱背牆、5 格只亮中格熟食燈箱＋螺旋抽氣喉、鏽蝕波浪鐵皮簷篷、濕滑排水溝與暗紅地貼）<br>• `viscous_crimson_1k`（126 KB，2×2 濃稠暗紅 `#2E0303–#520606` 清漆高光 `roughness: 0.04–0.08`：血池、檯緣垂滴、去水渠滲開枝流、斷續濕靴印拖痕） |
+| 幾何玩具 100% 清零 | 永久刪除反光黑球圓錐象棋膠人（`anomalies.ts`）、光面紅氣球膠袋與黑圓柱罐頭水靴（`MCPFreshWorld.ts`），全面改用 `horror_props_atlas` 2.5D 實拍去背 |
+| 幾何密度解鎖 | 新增 [Phase1VisualUpgrade.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/Phase1VisualUpgrade.ts)：`InstancedMesh` 密鋪全場螺旋冷氣風管／法蘭環／吊桿電線橋架／75% 熄滅鐘形吊燈／緊急紅艙壁燈、真實 3D 格柵排水溝、多孔黃藍膠籃、發泡膠箱堆疊與 3D 消防喉轆，預期場景三角形由 ~12K 提升至 ~65K–85K，動態 PointLight 維持 `<= 6` |
+| 實機破綻修復 | 燒味與鮮肉玻璃櫃改為超清低霧玻璃（`opacity: 0.11`, `roughness: 0.05`）＋壓暗油漬白磚背牆，徹底消除照電筒「牛奶霧」；入口平面圖與背叛版燈箱壓暗至 `#B4AFA4`＋邊角微污＋`emissiveIntensity <= 0.32`，杜絕爆白 |
+| AgX ＋ 電影後期 ＋ 物理濕紅 Shader | • Renderer 升級 `THREE.AgXToneMapping`（`exposure: 0.90`）＋半解像度高門檻 Bloom（`threshold: 0.88`, `intensity: 0.28`）＋單一合併 [HorrorPostEffect.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/shaders/HorrorPostEffect.ts)（Filmic S-Curve、冷青／暖琥珀分離調色、暗角、邊緣色差、亮度加權動態膠片顆粒），省電模式可關閉<br>• [WetFloorMaterial.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/shaders/WetFloorMaterial.ts)：積水粗糙度 `0.03–0.07` vs 乾磚 `0.58–0.72`、積水內法線拉平＋壓暗 44%＋限定積水區動態同心圓滴水漣漪<br>• [RisingDampMaterial.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/shaders/RisingDampMaterial.ts)：全場牆身／花磚／馬賽克柱腳／捲閘離地 `65cm` 毛細滲水發黑帶<br>• Target 09 半掩洗手間門縫新增銳利帶微塵暗黃體積斜光（Volumetric Light Shaft） |
+| 驗證門檻 | `npx tsc --noEmit` 0 Errors；`npm test` **19/19 PASS**；`npm run build` 通過，**`dist/` = `6,744,594 bytes`（6.43 MiB / 6.6M，遠低於 14 MB 上限）** |
+| 私隱與停機狀態 | 確認 `public/` 零個人相片與零 `scratch/` 暫存檔；已交由階段二獨立審片並上線 |
+
+---
+
+## 6. 階段二獨立 10-to-10 視覺審計與最終發佈（2026-12-21，`SUCCESS`）
+
+| 項目 | 結果 |
+| :--- | :--- |
+| 審計方式 | 無頭 Playwright（`390×844` 含 HUD 直向圖 ＋ 10 組隱藏 HUD 實機視角對標 `docs/target-renders/01..10.webp` ＋ 省電模式實測切換） |
+| Round 1 發現與單輪定點精修 | 1. **線性空間膠片顆粒雪花化（全場）：** [HorrorPostEffect.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/shaders/HorrorPostEffect.ts) 原在 Linear HDR 空間做 S-Curve 與加 `uGrainIntensity: 0.036`，經 sRGB Gamma 放大約 7× 產生雪花雜訊並壓死暗部；改為先轉感知 sRGB（`pow(col, 1/2.2)`）執行微調色與細緻顆粒（`0.016`）再轉回 Linear，雜訊與暗部死黑完全清零。<br>2. **曝光與霧濃度：** [GameEngine.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/game/GameEngine.ts) `toneMappingExposure` 由 `0.90` → `1.12`、`FogExp2` 由 `0.064` → `0.048`、`environmentIntensity` 由 `0.44` → `0.56`。<br>3. **入口地圖燈箱手電筒反光熱點：** [MCPFreshWorld.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/MCPFreshWorld.ts) 貼紙／地圖材質 `roughness` 調高至 `0.84`、`emissiveIntensity` 壓至 `0.78`。<br>4. **Target 09 門縫暗黃斜光與 Target 10 紅燈：** [Phase1VisualUpgrade.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/Phase1VisualUpgrade.ts) 提升門縫體積光 `alpha`（`0.24` → `0.52`）與緊急紅艙壁燈 `emissiveIntensity`（`1.45` → `2.4`）。<br>5. **真實場景 GPU 指標讀數：** 修正 `getSnapshot()` 在 `EffectComposer` 模式下回傳真實場景 Draw Calls 與三角形數。 |
+| Round 2 最終實測指標 | • **Draw Calls**：高畫質 `66` ／ 省電模式 `60`（上限 `<= 140`，PASS）<br>• **三角形數**：高畫質 `144,914` ／ 省電模式 `144,716`<br>• **動態 PointLight**：高畫質 `7`（含手電筒 1-Bounce）／ 省電模式 `6`<br>• **Console 錯誤 / HTTP 404**：`0` / `0`<br>• **`npx tsc --noEmit`**：0 Errors<br>• **`npm test`**：**19/19 PASS**<br>• **`dist/` 體積**：**`6,744,992 bytes`（6.43 MiB，上限 14 MB，PASS）** |
+| 私隱與部署清查 | 確認 `git status` 與 `public/` 絕無任何個人原始參考相片、手機截圖或 `scratch/` 拼圖；`vite.config.ts` 保持 `base: './'`；推送至 `Penduck26/mcp2-midnight-horror` `main` 觸發 GitHub Pages 自動部署 |
+| 停機狀態 | **`SUCCESS`** |
+

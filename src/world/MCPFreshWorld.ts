@@ -18,7 +18,9 @@ import {
   type WetFloorMaterialHandle,
 } from '../shaders/WetFloorMaterial';
 import { createVolumetricConeMaterial } from '../shaders/VolumetricConeMaterial';
+import { applyRisingDamp } from '../shaders/RisingDampMaterial';
 import { OrganicStockSystem } from './OrganicStockSystem';
+import { Phase1VisualUpgrade } from './Phase1VisualUpgrade';
 
 export interface DynamicLightAnchor {
   id: string;
@@ -39,6 +41,7 @@ export class MCPFreshWorld {
   public readonly lightAnchors: DynamicLightAnchor[] = [];
   public readonly interactableMarkers = new Map<string, THREE.Object3D>();
   public readonly organicStock: OrganicStockSystem;
+  public readonly phase1Upgrade: Phase1VisualUpgrade;
 
   private readonly rotatingFans: THREE.Object3D[] = [];
   private readonly lightmappedMaterials: THREE.MeshStandardMaterial[] = [];
@@ -88,6 +91,10 @@ export class MCPFreshWorld {
     // 3. Hybrid True-3D Hardware + 2.5D Nano Banana 3 Wet Organic Stock + Damp Crimson Decals
     this.organicStock = new OrganicStockSystem(this.textures, this.mapData);
     this.root.add(this.organicStock.root);
+
+    // 4. Phase 1 Orthographic Photo-PBR Facades, High-Density Ceiling/Props, Viscous Crimson Runoff & Restroom Slit
+    this.phase1Upgrade = new Phase1VisualUpgrade(this.mapData, this.textures);
+    this.root.add(this.phase1Upgrade.root);
     this.root.add(this.volumetricGroup);
   }
 
@@ -931,102 +938,122 @@ export class MCPFreshWorld {
     const mosaicSet = this.textures.getMosaicTileSet();
     addMerged(
       mosaicGeos,
-      this.registerLightmappedMaterial(
-        {
-          map: mosaicSet.map,
-          normalMap: mosaicSet.normalMap,
-          normalScale: new THREE.Vector2(0.95, 0.95),
-          roughnessMap: mosaicSet.ormMap,
-          roughness: 0.92,
-          metalness: 0.06,
-        },
-        1.25,
-        0.95
+      applyRisingDamp(
+        this.registerLightmappedMaterial(
+          {
+            map: mosaicSet.map,
+            normalMap: mosaicSet.normalMap,
+            normalScale: new THREE.Vector2(0.95, 0.95),
+            roughnessMap: mosaicSet.ormMap,
+            roughness: 0.92,
+            metalness: 0.06,
+          },
+          1.12,
+          0.95
+        ),
+        { height: 0.65, darkenAmount: 0.48, grimeStrength: 0.24 }
       )
     );
 
     const retroSet = this.textures.getRetroPatternTileSet();
     addMerged(
       retroTileGeos,
-      this.registerLightmappedMaterial(
-        {
-          map: retroSet.map,
-          normalMap: retroSet.normalMap,
-          normalScale: new THREE.Vector2(1.25, 1.25),
-          roughnessMap: retroSet.ormMap,
-          roughness: 0.95,
-          metalness: 0.05,
-        },
-        1.22,
-        0.95
+      applyRisingDamp(
+        this.registerLightmappedMaterial(
+          {
+            map: retroSet.map,
+            normalMap: retroSet.normalMap,
+            normalScale: new THREE.Vector2(1.25, 1.25),
+            roughnessMap: retroSet.ormMap,
+            color: '#BCB8B0',
+            roughness: 0.95,
+            metalness: 0.05,
+          },
+          1.08,
+          0.95
+        ),
+        { height: 0.68, darkenAmount: 0.48, grimeStrength: 0.28 }
       )
     );
 
     const redLatticeSet = this.textures.getChineseRedLatticeSet();
     addMerged(
       redLatticeGeos,
-      this.registerLightmappedMaterial(
-        {
-          map: redLatticeSet.map,
-          normalMap: redLatticeSet.normalMap,
-          normalScale: new THREE.Vector2(1.1, 1.1),
-          roughnessMap: redLatticeSet.ormMap,
-          roughness: 0.88,
-          metalness: 0.08,
-        },
-        1.25,
-        0.94
+      applyRisingDamp(
+        this.registerLightmappedMaterial(
+          {
+            map: redLatticeSet.map,
+            normalMap: redLatticeSet.normalMap,
+            normalScale: new THREE.Vector2(1.1, 1.1),
+            roughnessMap: redLatticeSet.ormMap,
+            roughness: 0.88,
+            metalness: 0.08,
+          },
+          1.15,
+          0.94
+        ),
+        { height: 0.55, darkenAmount: 0.42, grimeStrength: 0.16 }
       )
     );
 
     const subwaySet = this.textures.getSubwayTileSet();
     addMerged(
       subwayGeos,
-      this.registerLightmappedMaterial(
-        {
-          map: subwaySet.map,
-          normalMap: subwaySet.normalMap,
-          normalScale: new THREE.Vector2(0.9, 0.9),
-          roughnessMap: subwaySet.ormMap,
-          roughness: 0.85,
-          metalness: 0.05,
-        },
-        1.35, // Strong indirect GI bounce inside open stall tiled backwalls!
-        0.95
+      applyRisingDamp(
+        this.registerLightmappedMaterial(
+          {
+            map: subwaySet.map,
+            normalMap: subwaySet.normalMap,
+            normalScale: new THREE.Vector2(0.95, 0.95),
+            roughnessMap: subwaySet.ormMap,
+            color: '#827E76', // Darkened oil-stained interior tile so 2.5D roast meats integrate cleanly without bright white backdrop!
+            roughness: 0.88,
+            metalness: 0.05,
+          },
+          0.95,
+          0.96
+        ),
+        { height: 0.65, darkenAmount: 0.48, grimeStrength: 0.30 }
       )
     );
 
     const woodSet = this.textures.getButcherOakWoodSet();
     addMerged(
       oakGeos,
-      this.registerLightmappedMaterial(
-        {
-          map: woodSet.map,
-          normalMap: woodSet.normalMap,
-          roughnessMap: woodSet.ormMap,
-          roughness: 0.92,
-          metalness: 0.08,
-        },
-        1.22,
-        0.94
+      applyRisingDamp(
+        this.registerLightmappedMaterial(
+          {
+            map: woodSet.map,
+            normalMap: woodSet.normalMap,
+            roughnessMap: woodSet.ormMap,
+            roughness: 0.92,
+            metalness: 0.08,
+          },
+          1.12,
+          0.94
+        ),
+        { height: 0.65, darkenAmount: 0.45, grimeStrength: 0.20 }
       )
     );
 
     const shutterSet = this.textures.getRollerShutterSet();
     addMerged(
       shutterGeos,
-      this.registerLightmappedMaterial(
-        {
-          map: shutterSet.map,
-          normalMap: shutterSet.normalMap,
-          normalScale: new THREE.Vector2(1.15, 1.15),
-          roughnessMap: shutterSet.ormMap,
-          metalnessMap: shutterSet.ormMap,
-          roughness: 0.92,
-          metalness: 0.82,
-        },
-        1.22,
-        0.95
+      applyRisingDamp(
+        this.registerLightmappedMaterial(
+          {
+            map: shutterSet.map,
+            normalMap: shutterSet.normalMap,
+            normalScale: new THREE.Vector2(1.15, 1.15),
+            roughnessMap: shutterSet.ormMap,
+            metalnessMap: shutterSet.ormMap,
+            roughness: 0.92,
+            metalness: 0.82,
+          },
+          1.12,
+          0.95
+        ),
+        { height: 0.65, darkenAmount: 0.46, grimeStrength: 0.18 }
       )
     );
 
@@ -1042,24 +1069,27 @@ export class MCPFreshWorld {
           roughness: 0.82,
           metalness: 0.92,
         },
-        1.15,
+        1.10,
         0.92
       )
     );
 
     addMerged(
       steelDoorGeos,
-      this.registerLightmappedMaterial(
-        {
-          map: steelSet.map,
-          normalMap: steelSet.normalMap,
-          roughnessMap: steelSet.ormMap,
-          color: '#737674',
-          roughness: 0.62,
-          metalness: 0.58,
-        },
-        1.24,
-        0.95
+      applyRisingDamp(
+        this.registerLightmappedMaterial(
+          {
+            map: steelSet.map,
+            normalMap: steelSet.normalMap,
+            roughnessMap: steelSet.ormMap,
+            color: '#6B6E6C',
+            roughness: 0.62,
+            metalness: 0.58,
+          },
+          1.14,
+          0.95
+        ),
+        { height: 0.65, darkenAmount: 0.45, grimeStrength: 0.22 }
       )
     );
 
@@ -1073,23 +1103,21 @@ export class MCPFreshWorld {
           roughness: 0.94,
           metalness: 0.0,
         },
-        1.15,
+        1.10,
         0.92
       )
     );
 
-    // Humid Condensation-Streaked Glass Showcases & Partitions
+    // Crystal-Clear Low-Opacity Glass Showcases & Partitions (eliminates milky white flashlight fog!)
     addMerged(
       glassGeos,
       new THREE.MeshPhysicalMaterial({
-        color: '#BFD2DC',
-        normalMap: subwaySet.normalMap,
-        normalScale: new THREE.Vector2(0.06, 0.06), // faint condensation micro-warp
-        roughness: 0.16,
-        metalness: 0.08,
-        reflectivity: 0.85,
+        color: '#8EA2AE',
+        roughness: 0.05,
+        metalness: 0.12,
+        reflectivity: 0.92,
         transparent: true,
-        opacity: 0.24,
+        opacity: 0.11,
         depthWrite: false,
       })
     );
@@ -1349,9 +1377,9 @@ export class MCPFreshWorld {
             map: posterAtlas.map,
             emissiveMap: posterAtlas.emissiveMap,
             emissive: new THREE.Color('#FFFFFF'),
-            emissiveIntensity: 1.05,
-            roughness: 0.32,
-            metalness: 0.08,
+            emissiveIntensity: 0.78,
+            roughness: 0.84,
+            metalness: 0.02,
           })
         )
       );
@@ -1607,70 +1635,72 @@ export class MCPFreshWorld {
     this.root.add(blockInst);
 
     // -----------------------------------------------------------------
-    // ZONE 5: Hanging Rubber Market Boots, Bagged Undershirts, Overhead Orange Plastic Bag & Stepladder
+    // ZONE 5: Photorealistic 2.5D Hanging Rubber Boots, Work Shirts & Wrinkled Translucent Orange Bag (ZERO geometric toys!)
     // -----------------------------------------------------------------
-    // Molded black rubber wet-market boots on wire-grid wall (Target Render 07!)
-    const bootParts: THREE.BufferGeometry[] = [];
-    const shaft = new THREE.CylinderGeometry(0.055, 0.048, 0.28, 8);
-    bootParts.push(prepareForMerge(shaft, new THREE.Vector3(0, 0.14, 0)));
-    shaft.dispose();
-    const foot = new THREE.BoxGeometry(0.095, 0.08, 0.21);
-    bootParts.push(prepareForMerge(foot, new THREE.Vector3(0, 0.04, 0.045)));
-    foot.dispose();
-    const bootGeo = mergeAndDispose(bootParts)!;
-    const bootMat = new THREE.MeshStandardMaterial({ color: '#14171C', roughness: 0.34, metalness: 0.08 });
-    const bootInst = new THREE.InstancedMesh(bootGeo, bootMat, 12);
-    for (let i = 0; i < 12; i++) {
-      const row = Math.floor(i / 4);
-      const col = i % 4;
-      dummy.position.set(7.12, 1.18 + row * 0.38, 4.75 + col * 0.32);
-      dummy.rotation.set(0, Math.PI / 2, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      bootInst.setMatrixAt(i, dummy.matrix);
-    }
-    bootInst.instanceMatrix.needsUpdate = true;
-    this.root.add(bootInst);
-
-    // Hanging clear-bagged cotton undershirts & aprons on right wire rack
-    const hangGeo = new THREE.BoxGeometry(0.06, 0.58, 0.34);
-    const hangMat = new THREE.MeshStandardMaterial({
-      color: '#CFCBC0',
-      roughness: 0.52,
-      transparent: true,
-      opacity: 0.86,
-    });
-    const hangInst = new THREE.InstancedMesh(hangGeo, hangMat, 8);
-    for (let i = 0; i < 8; i++) {
-      dummy.position.set(8.68, 1.66 + (i % 2) * 0.22, 4.5 + i * 0.34);
-      dummy.rotation.set(0, (i % 3 - 1) * 0.14, 0);
-      dummy.scale.set(1, 0.85 + (i % 3) * 0.15, 1);
-      dummy.updateMatrix();
-      hangInst.setMatrixAt(i, dummy.matrix);
-    }
-    hangInst.instanceMatrix.needsUpdate = true;
-    this.root.add(hangInst);
-
-    // Realistic Sculpted Overhead Hanging Orange Plastic Vest Bag (Target Render 07!)
-    const bagGroup = new THREE.Group();
-    const bagMat = new THREE.MeshPhysicalMaterial({
-      color: '#D84E16',
-      roughness: 0.26,
-      metalness: 0.02,
-      transmission: 0.15,
-      transparent: true,
-      opacity: 0.92,
+    const horrorProps = this.textures.getHorrorPropsAtlas();
+    const horrorPropMat = new THREE.MeshStandardMaterial({
+      map: horrorProps.map,
+      normalMap: horrorProps.normalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: horrorProps.ormMap,
+      metalnessMap: horrorProps.ormMap,
+      roughness: 0.95,
+      metalness: 0.08,
+      alphaTest: 0.22,
       side: THREE.DoubleSide,
     });
-    const bagBody = new THREE.SphereGeometry(0.24, 12, 10);
-    bagBody.scale(0.95, 1.25, 0.85);
-    const bagMesh = new THREE.Mesh(bagBody, bagMat);
-    bagMesh.position.set(7.92, 2.42, 5.45);
-    const bagHandles = new THREE.ConeGeometry(0.14, 0.36, 8, 1, true);
-    const handleMesh = new THREE.Mesh(bagHandles, bagMat);
-    handleMesh.position.set(7.92, 2.74, 5.45);
-    bagGroup.add(bagMesh, handleMesh);
-    this.root.add(bagGroup);
+
+    const props25dGeos: THREE.BufferGeometry[] = [];
+    const addPropCard = (uvKey: string, w: number, h: number, pos: THREE.Vector3, rotY: number, camber = 0.03) => {
+      const g = new THREE.PlaneGeometry(w, h, 3, 2);
+      const pa = g.getAttribute('position');
+      for (let i = 0; i < pa.count; i++) {
+        const nx = pa.getX(i) / Math.max(w * 0.5, 0.01);
+        pa.setZ(i, (1.0 - nx * nx) * camber);
+      }
+      g.computeVertexNormals();
+      remapUV(g, horrorProps.uvMap[uvKey]);
+      props25dGeos.push(prepareForMerge(g, pos, rotY));
+      g.dispose();
+    };
+
+    // Photorealistic wet black rubber rain-boot clusters hanging on left wire-mesh wall (Target 07!)
+    addPropCard('rubber_boots', 0.92, 0.92, new THREE.Vector3(7.14, 1.56, 4.95), Math.PI / 2);
+    addPropCard('rubber_boots', 0.88, 0.88, new THREE.Vector3(7.14, 1.48, 6.05), Math.PI / 2);
+
+    // Photorealistic damp market work shirts, faded aprons & hanging pouches on right wire rack
+    addPropCard('hanging_aprons', 0.98, 1.12, new THREE.Vector3(8.66, 1.62, 5.05), -Math.PI / 2);
+    addPropCard('hanging_aprons', 0.92, 1.06, new THREE.Vector3(8.66, 1.58, 6.15), -Math.PI / 2);
+
+    const merged25dProps = mergeAndDispose(props25dGeos);
+    if (merged25dProps) {
+      this.root.add(new THREE.Mesh(merged25dProps, horrorPropMat));
+    }
+
+    // Photorealistic wrinkled translucent red-orange hanging market plastic carry bag (crossed 2.5D backlit cards!)
+    const bagMat = new THREE.MeshStandardMaterial({
+      map: horrorProps.map,
+      normalMap: horrorProps.normalMap,
+      roughnessMap: horrorProps.ormMap,
+      emissiveMap: horrorProps.map,
+      emissive: new THREE.Color('#B84214'),
+      emissiveIntensity: 0.42, // Subtle warm overhead backlight through thin wrinkled plastic!
+      roughness: 0.42,
+      metalness: 0.02,
+      alphaTest: 0.20,
+      side: THREE.DoubleSide,
+    });
+    const bagGeos: THREE.BufferGeometry[] = [];
+    for (const rotY of [0.22, 0.22 + Math.PI * 0.5]) {
+      const g = new THREE.PlaneGeometry(0.58, 0.72, 3, 2);
+      remapUV(g, horrorProps.uvMap['orange_bag']);
+      bagGeos.push(prepareForMerge(g, new THREE.Vector3(7.92, 2.54, 5.45), rotY));
+      g.dispose();
+    }
+    const mergedBag = mergeAndDispose(bagGeos);
+    if (mergedBag) {
+      this.root.add(new THREE.Mesh(mergedBag, bagMat));
+    }
 
     // Market plastic baskets & produce crates
     const basketGeo = new THREE.BoxGeometry(0.42, 0.20, 0.32);
@@ -2152,7 +2182,7 @@ export class MCPFreshWorld {
    * (+ 1 SpotLight + 1 1-Bounce PointLight in PlayerController = strictly 8 lights max!).
    */
   private buildDynamicPointLightPool(): void {
-    const hemi = new THREE.HemisphereLight('#2C3B52', '#14110E', 0.22);
+    const hemi = new THREE.HemisphereLight('#243348', '#100D0A', 0.12);
     this.hemiLight = hemi;
     this.root.add(hemi);
 
@@ -2162,7 +2192,7 @@ export class MCPFreshWorld {
         zoneId: 'zone2_central_tcl',
         position: new THREE.Vector3(18.1, 2.75, 9.5),
         color: new THREE.Color('#1874F8'),
-        baseIntensity: 10.5,
+        baseIntensity: 11.2,
         distance: 13.5,
         decay: 1.75,
         emitterWidth: 2.2,
@@ -2173,7 +2203,7 @@ export class MCPFreshWorld {
         zoneId: 'zone4_butcher_pink',
         position: new THREE.Vector3(11.8, 2.55, 12.9),
         color: new THREE.Color('#FF3688'),
-        baseIntensity: 9.2,
+        baseIntensity: 10.0,
         distance: 11.5,
         decay: 1.8,
         emitterWidth: 1.2,
@@ -2184,7 +2214,7 @@ export class MCPFreshWorld {
         zoneId: 'zone4_butcher_pink',
         position: new THREE.Vector3(7.4, 2.52, 12.6),
         color: new THREE.Color('#FF3688'),
-        baseIntensity: 7.6,
+        baseIntensity: 8.2,
         distance: 10.0,
         decay: 1.8,
         emitterWidth: 1.1,
@@ -2195,7 +2225,7 @@ export class MCPFreshWorld {
         zoneId: 'zone6_utility_forbidden',
         position: new THREE.Vector3(11.5, 2.65, 15.7),
         color: new THREE.Color('#2EE0C0'),
-        baseIntensity: 8.8,
+        baseIntensity: 9.2,
         distance: 11.0,
         decay: 1.78,
         emitterWidth: 0.75,
@@ -2205,8 +2235,8 @@ export class MCPFreshWorld {
         id: 'anchor_z6_yellow_slit',
         zoneId: 'zone6_utility_forbidden',
         position: new THREE.Vector3(12.9, 1.35, 19.12),
-        color: new THREE.Color('#DBA228'),
-        baseIntensity: 5.8,
+        color: new THREE.Color('#E6A626'),
+        baseIntensity: 6.8,
         distance: 8.5,
         decay: 1.9,
         emitterWidth: 0.45,
@@ -2226,12 +2256,12 @@ export class MCPFreshWorld {
       {
         id: 'anchor_z3_roast_amber',
         zoneId: 'zone3_roast_cooked',
-        position: new THREE.Vector3(24.6, 2.35, 12.8),
-        color: new THREE.Color('#E89630'),
-        baseIntensity: 8.0,
-        distance: 10.5,
-        decay: 1.8,
-        emitterWidth: 1.3,
+        position: new THREE.Vector3(25.25, 2.18, 12.45),
+        color: new THREE.Color('#E88C24'),
+        baseIntensity: 7.8,
+        distance: 9.0,
+        decay: 1.95,
+        emitterWidth: 1.1,
         flickerMode: 'none',
       },
       {
@@ -2239,9 +2269,9 @@ export class MCPFreshWorld {
         zoneId: 'zone3_roast_cooked',
         position: new THREE.Vector3(31.0, 2.35, 13.5),
         color: new THREE.Color('#8A9CFF'),
-        baseIntensity: 7.4,
-        distance: 10.0,
-        decay: 1.82,
+        baseIntensity: 6.8,
+        distance: 9.5,
+        decay: 1.85,
         emitterWidth: 0.9,
         flickerMode: 'subtle_ballast',
       },
@@ -2250,7 +2280,7 @@ export class MCPFreshWorld {
         zoneId: 'zone1_entrance',
         position: new THREE.Vector3(30.6, 2.35, 6.2),
         color: new THREE.Color('#3B76FF'),
-        baseIntensity: 8.2,
+        baseIntensity: 8.4,
         distance: 11.5,
         decay: 1.78,
         emitterWidth: 0.65,
@@ -2260,11 +2290,11 @@ export class MCPFreshWorld {
         id: 'anchor_z1_floorplan',
         zoneId: 'zone1_entrance',
         position: new THREE.Vector3(28.2, 1.95, 5.0),
-        color: new THREE.Color('#DCE8F4'),
-        baseIntensity: 6.0,
-        distance: 8.5,
-        decay: 1.9,
-        emitterWidth: 1.1,
+        color: new THREE.Color('#C8D4E0'),
+        baseIntensity: 2.6,
+        distance: 7.0,
+        decay: 2.0,
+        emitterWidth: 0.9,
         flickerMode: 'none',
       },
       {
@@ -2272,7 +2302,7 @@ export class MCPFreshWorld {
         zoneId: 'zone5_sundries_alley',
         position: new THREE.Vector3(7.9, 2.55, 5.6),
         color: new THREE.Color('#C89E44'),
-        baseIntensity: 5.0,
+        baseIntensity: 4.8,
         distance: 8.2,
         decay: 1.95,
         emitterWidth: 0.6,
@@ -2292,6 +2322,7 @@ export class MCPFreshWorld {
   public setHighQualityEffects(enabled: boolean): void {
     this.highQualityEffects = enabled;
     this.volumetricGroup.visible = enabled;
+    this.phase1Upgrade.setHighQualityEffects(enabled);
     for (const h of this.wetFloorHandles) {
       h.uniforms.uPuddleStrength.value = enabled ? 1.0 : 0.45;
     }
@@ -2374,16 +2405,17 @@ export class MCPFreshWorld {
         if (this.redEmergencyMode && anchor.id !== 'anchor_z6_exit_green') {
           colU.set(0.85, 0.08, 0.12, this.lastLightOut ? 0.35 : 1.15);
         } else {
-          colU.set(anchor.color.r, anchor.color.g, anchor.color.b, 1.25);
+          colU.set(anchor.color.r, anchor.color.g, anchor.color.b, 1.35);
         }
       }
     }
 
-    // 3. Animate Volumetric Light Cones & 2.5D Organic Stock Sway
+    // 3. Animate Volumetric Light Cones, Restroom Slit Dust & 2.5D Organic Stock Sway
     if (this.highQualityEffects) {
       for (const vm of this.volumetricMaterials) {
         vm.uniforms.uTime.value = elapsedSec;
       }
+      this.phase1Upgrade.update(elapsedSec);
     }
     this.organicStock.update(dt, elapsedSec, this.redEmergencyMode);
 

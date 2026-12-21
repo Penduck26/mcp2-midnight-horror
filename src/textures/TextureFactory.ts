@@ -280,6 +280,94 @@ export class TextureFactory {
   }
 
   /**
+   * 16. 1024x1024 2x2 Nano Banana 3 Pure-Black Alpha-Cutout Horror & Market Props Atlas:
+   * - butcher_shadow: Ultra-matte (roughness 0.96) shadowy HK butcher silhouette (replaces chess-piece figure!)
+   * - orange_bag: Translucent wrinkled red-orange hanging carry bag (replaces glossy red balloon!)
+   * - rubber_boots: Cluster of dirty wet black rubber rain boots on rusted hooks (replaces black cans!)
+   * - hanging_aprons: Damp worn market work shirts, apron & pouches on wire hooks
+   */
+  public getHorrorPropsAtlas(): UtilityPropsAtlasResult {
+    return this.cached('horror_props_atlas', () => {
+      const set = this.loadPBRSet('horror_props_atlas', false);
+      return {
+        ...set,
+        uvMap: {
+          butcher_shadow: gridSlotToUV(0, 0, 2, 2, 0.008),
+          orange_bag: gridSlotToUV(1, 0, 2, 2, 0.008),
+          rubber_boots: gridSlotToUV(0, 1, 2, 2, 0.008),
+          hanging_aprons: gridSlotToUV(1, 1, 2, 2, 0.008),
+        },
+      };
+    });
+  }
+
+  /**
+   * 17. 1024x1024 2x2 Front-Orthographic Photo-PBR Architectural Facade Atlas A:
+   * - plant_room_sink_door: Grimy concrete + stained ceramic sink + conduits + PLANT ROOM 機房 door
+   * - wire_mesh_boots: Silver wire-mesh wall packed with hanging dirty black rubber boots & slippers
+   * - cold_room_doors: Weathered double oak cold-room freezer doors + rusty latches + subway tiles
+   * - fire_doors_hose: Matte grey-brown fire-rated double doors with narrow wire-glass slits + hose reel
+   */
+  public getFacadeAtlasA(): UtilityPropsAtlasResult {
+    return this.cached('facade_atlas_a', () => {
+      const set = this.loadPBRSet('facade_atlas_a', false);
+      return {
+        ...set,
+        uvMap: {
+          plant_room_sink_door: gridSlotToUV(0, 0, 2, 2, 0.008),
+          wire_mesh_boots: gridSlotToUV(1, 0, 2, 2, 0.008),
+          cold_room_doors: gridSlotToUV(0, 1, 2, 2, 0.008),
+          fire_doors_hose: gridSlotToUV(1, 1, 2, 2, 0.008),
+        },
+      };
+    });
+  }
+
+  /**
+   * 18. 1024x1024 2x2 Front-Orthographic Stall Depth, Lightbox & Weathered Fascia Atlas B:
+   * - dark_stall_backwall: Dark closed stall interior with stacked dirty foam boxes, crates & wet hose
+   * - cooked_5panel_duct: 5-panel cooked-food lightbox (center cold blue-violet) + spiral aluminum duct
+   * - weathered_corrugated: Heavily weathered rusted dark brick-red & forest-green corrugated steel fascia
+   * - drain_grate_tape: Top-down wet slotted stainless drainage grates + rust + worn dark-red floor arrow
+   */
+  public getFacadeAtlasB(): UtilityPropsAtlasResult {
+    return this.cached('facade_atlas_b', () => {
+      const set = this.loadPBRSet('facade_atlas_b', false);
+      return {
+        ...set,
+        uvMap: {
+          dark_stall_backwall: gridSlotToUV(0, 0, 2, 2, 0.008),
+          cooked_5panel_duct: gridSlotToUV(1, 0, 2, 2, 0.008),
+          weathered_corrugated: gridSlotToUV(0, 1, 2, 2, 0.008),
+          drain_grate_tape: gridSlotToUV(1, 1, 2, 2, 0.008),
+        },
+      };
+    });
+  }
+
+  /**
+   * 19. 1024x1024 2x2 Viscous Dark-Crimson Fluid Runoff & Bootprint Decal Atlas (roughness 0.04-0.08):
+   * - crimson_pool: Sharp coagulated dark-crimson pool & spatter (#2E0303-#520606)
+   * - crimson_lip_drip: Vertical dripping streaks down stainless counter front lips
+   * - crimson_drain_runoff: Branching blood-water seepage from drains into aisle puddles
+   * - crimson_footprints: Intermittent damp dark-crimson rubber-boot footprints & drag smear
+   */
+  public getViscousCrimsonAtlas(): DecalAtlasResult {
+    return this.cached('viscous_crimson_atlas', () => {
+      const set = this.loadPBRSet('viscous_crimson_1k', false);
+      return {
+        ...set,
+        uvMap: {
+          crimson_pool: gridSlotToUV(0, 0, 2, 2, 0.01),
+          crimson_lip_drip: gridSlotToUV(1, 0, 2, 2, 0.01),
+          crimson_drain_runoff: gridSlotToUV(0, 1, 2, 2, 0.01),
+          crimson_footprints: gridSlotToUV(1, 1, 2, 2, 0.01),
+        },
+      };
+    });
+  }
+
+  /**
    * Soft optical Cree LED flashlight cookie projection texture (warm center hotspot +
    * realistic reflector ring + feathered spill, strictly black outer border).
    */
@@ -534,13 +622,19 @@ export class TextureFactory {
         uvMap[key] = gridSlotToUV(col, row, cols, rows, 0.006);
       };
 
-      // (0,0) Official Floorplan Lightbox (★ 閣下在此)
-      registerSlot('floorplan_lightbox', 0, 0, 0.36, false, (ctx, x, y, w, h) => {
-        ctx.fillStyle = '#E8E4DA';
+      // (0,0) Official Floorplan Lightbox (★ 閣下在此) — anti-blowout aged acrylic patina
+      registerSlot('floorplan_lightbox', 0, 0, 0.24, false, (ctx, x, y, w, h) => {
+        ctx.fillStyle = '#B4AFA4';
         ctx.fillRect(x, y, w, h);
-        ctx.fillStyle = '#B61F24';
+        // Subtle aged acrylic dirt & corner vignette so flashlight never blows it out to pure white
+        const grimeGrad = ctx.createRadialGradient(x + w * 0.5, y + h * 0.5, w * 0.18, x + w * 0.5, y + h * 0.5, w * 0.72);
+        grimeGrad.addColorStop(0, 'rgba(30, 28, 24, 0.0)');
+        grimeGrad.addColorStop(1, 'rgba(26, 22, 18, 0.34)');
+        ctx.fillStyle = grimeGrad;
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#9E1A20';
         ctx.fillRect(x + 24, y + 26, 76, 36);
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = '#EAE6DC';
         ctx.font = `900 26px ${CJK_FONT}`;
         ctx.fillText('←', x + 48, y + 53);
 
@@ -550,18 +644,18 @@ export class TextureFactory {
         ctx.font = '500 14px sans-serif';
         ctx.fillText('Accessible passageways for shopping cart or wheelchair', x + 114, y + 70);
 
-        ctx.fillStyle = '#C9981C';
+        ctx.fillStyle = '#A87D16';
         ctx.fillRect(x + 76, y + 126, 250, 32);
-        ctx.fillStyle = '#8A9C28';
+        ctx.fillStyle = '#708020';
         ctx.fillRect(x + 76, y + 174, 240, 96);
-        ctx.fillStyle = '#568B9C';
+        ctx.fillStyle = '#487482';
         ctx.fillRect(x + 56, y + 286, 170, 74);
-        ctx.fillStyle = '#C46C84';
+        ctx.fillStyle = '#A4546B';
         ctx.fillRect(x + 336, y + 148, 118, 178);
-        ctx.fillStyle = '#A87E94';
+        ctx.fillStyle = '#8A667A';
         ctx.fillRect(x + 56, y + 372, 146, 56);
 
-        ctx.strokeStyle = '#B61F24';
+        ctx.strokeStyle = '#A01820';
         ctx.lineWidth = 10;
         ctx.beginPath();
         ctx.moveTo(x + 390, y + 140);
@@ -570,23 +664,23 @@ export class TextureFactory {
         ctx.lineTo(x + 58, y + 188);
         ctx.stroke();
 
-        ctx.fillStyle = '#CC1A22';
+        ctx.fillStyle = '#B8141C';
         ctx.font = `900 28px ${CJK_FONT}`;
         ctx.fillText('★', x + 356, y + 146);
         ctx.font = `700 20px ${CJK_FONT}`;
         ctx.fillText('★ 閣下在此 You Are Here', x + 230, y + 372);
 
-        ctx.fillStyle = '#828E22';
+        ctx.fillStyle = '#6C781C';
         ctx.font = '900 56px sans-serif';
         ctx.fillText('mcp', x + 296, y + 458);
-        ctx.fillStyle = '#05727E';
+        ctx.fillStyle = '#05606A';
         ctx.beginPath();
         ctx.arc(x + 448, y + 412, 26, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#C2D840';
+        ctx.fillStyle = '#A8BE34';
         ctx.font = '700 15px sans-serif';
         ctx.fillText('Fresh', x + 428, y + 417);
-        ctx.fillStyle = '#05727E';
+        ctx.fillStyle = '#05606A';
         ctx.font = `800 26px ${CJK_FONT}`;
         ctx.fillText('尚鮮市場', x + 340, y + 492);
       });

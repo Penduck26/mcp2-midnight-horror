@@ -1,0 +1,83 @@
+import { BlendFunction, Effect } from 'postprocessing';
+import * as THREE from 'three';
+
+const FRAGMENT_SHADER = /* glsl */ `
+uniform float uTime;
+uniform float uGrainIntensity;
+uniform float uVignetteDarkness;
+uniform float uChromaticAberration;
+
+float ptHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+  vec2 centered = uv - 0.5;
+  float r2 = dot(centered, centered);
+
+  // 1. Subtle radial edge chromatic aberration (kept tight so text/signs stay razor sharp in center)
+  vec2 caOffset = centered * (r2 * uChromaticAberration);
+  float rCh = texture2D(inputBuffer, uv + caOffset).r;
+  float gCh = inputColor.g;
+  float bCh = texture2D(inputBuffer, uv - caOffset).b;
+  vec3 col = vec3(rCh, gCh, bCh);
+
+  // 2. Convert linear HDR/AgX output to perceptual sRGB before grading & grain
+  //    (Prevents linear->sRGB gamma from amplifying dark grain 7x into snow or crushing shadows!)
+  vec3 srgb = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
+
+  // Hong Kong Midnight Psychological Horror Filmic S-Curve & Split-Tone (perceptual space)
+  float luma = dot(srgb, vec3(0.2126, 0.7152, 0.0722));
+  vec3 sCurve = srgb * srgb * (3.0 - 2.0 * srgb);
+  srgb = mix(srgb, sCurve, 0.14);
+
+  float shadowWeight = smoothstep(0.45, 0.0, luma);
+  float hiWeight = smoothstep(0.35, 0.88, luma);
+  srgb += vec3(-0.006, 0.005, 0.009) * shadowWeight;
+  srgb *= mix(vec3(1.0), vec3(1.03, 1.00, 0.96), hiWeight * 0.35);
+
+  // Subtle desaturation in deep shadows
+  srgb = mix(vec3(luma), srgb, mix(0.88, 1.04, smoothstep(0.04, 0.38, luma)));
+
+  // 3. Soft cinematic vignette
+  float vig = smoothstep(0.95, 0.22, sqrt(r2) * 1.32);
+  srgb *= mix(1.0 - uVignetteDarkness, 1.0, vig);
+
+  // 4. Fine perceptual film grain (subtle 35mm texture, zero salt-and-pepper static)
+  float grainNoise = ptHash(gl_FragCoord.xy + fract(uTime * 17.37) * 512.0) - 0.5;
+  float darkBoost = mix(0.95, 0.35, smoothstep(0.04, 0.55, luma));
+  srgb += grainNoise * (uGrainIntensity * darkBoost);
+
+  // Convert back to linear for postprocessing output buffer encoding
+  vec3 outLin = pow(clamp(srgb, 0.0, 1.0), vec3(2.2));
+  outputColor = vec4(outLin, inputColor.a);
+}
+`;
+
+/**
+ * Single merged post-tone-mapping Hong Kong midnight horror grading effect:
+ * Perceptual Filmic S-Curve + Cool-Teal/Warm-Amber split tone + Vignette + Subtle Edge CA +
+ * Fine Perceptual Animated Film Grain (zero linear-space static amplification).
+ */
+export class HorrorGradingEffect extends Effect {
+  constructor() {
+    super('HorrorGradingEffect', FRAGMENT_SHADER, {
+      blendFunction: BlendFunction.NORMAL,
+      uniforms: new Map<string, THREE.Uniform<number>>([
+        ['uTime', new THREE.Uniform(0)],
+        ['uGrainIntensity', new THREE.Uniform(0.016)],
+        ['uVignetteDarkness', new THREE.Uniform(0.42)],
+        ['uChromaticAberration', new THREE.Uniform(0.0032)],
+      ]),
+    });
+  }
+
+  public update(_renderer: THREE.WebGLRenderer, _inputBuffer: THREE.WebGLRenderTarget, deltaTime = 0.016): void {
+    const t = this.uniforms.get('uTime');
+    if (t) {
+      t.value = (t.value + deltaTime) % 1000.0;
+    }
+  }
+}

@@ -3,22 +3,43 @@ import {
   BloomEffect,
   EffectComposer,
   EffectPass,
-  NoiseEffect,
   RenderPass,
   ToneMappingEffect,
   ToneMappingMode,
-  VignetteEffect,
 } from 'postprocessing';
 import rawMapData from '../data/mcp-fresh-map.json';
 import type { MCPFreshMapData } from '../types/map';
 import { TextureFactory } from '../textures/TextureFactory';
 import { MCPFreshWorld } from '../world/MCPFreshWorld';
 import { buildMidnightMarketEnvironment } from '../world/MidnightIBL';
+import { HorrorGradingEffect } from '../shaders/HorrorPostEffect';
 import { computeResponsiveBaseFov, PlayerController } from '../controls/PlayerController';
 import { HUDManager } from '../ui/HUDManager';
 import { M102_POS, MarketDirector, type DirectorEvent } from './marketDirector';
 import { MarketAnomalySystem } from './anomalies';
 import { MarketAudioEngine } from './audioEngine';
+
+export interface DebugCameraShot {
+  id: string;
+  targetFile: string;
+  x: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+}
+
+export const TEN_TARGET_CAMERA_SHOTS: DebugCameraShot[] = [
+  { id: '01_zone1_entrance', targetFile: '01_zone1_entrance.webp', x: 31.4, z: 5.0, yaw: 1.57, pitch: 0.02 },
+  { id: '02_zone2_central_tcl', targetFile: '02_zone2_central_tcl.webp', x: 22.4, z: 9.5, yaw: 1.57, pitch: 0.03 },
+  { id: '03_zone2_frozen_corridor', targetFile: '03_zone2_frozen_corridor.webp', x: 21.8, z: 12.6, yaw: 1.57, pitch: -0.04 },
+  { id: '04_zone3_roast_arcade', targetFile: '04_zone3_roast_arcade.webp', x: 24.0, z: 13.4, yaw: -1.35, pitch: -0.02 },
+  { id: '05_zone4_butcher_magenta', targetFile: '05_zone4_butcher_magenta.webp', x: 13.0, z: 12.6, yaw: 1.57, pitch: -0.03 },
+  { id: '06_zone4_glass_partition', targetFile: '06_zone4_glass_partition.webp', x: 6.2, z: 11.0, yaw: 0.18, pitch: -0.04 },
+  { id: '07_zone5_sundries_alley', targetFile: '07_zone5_sundries_alley.webp', x: 7.9, z: 8.8, yaw: 0.0, pitch: 0.0 },
+  { id: '08_zone6_teal_cage_sink', targetFile: '08_zone6_teal_cage_sink.webp', x: 12.1, z: 17.4, yaw: 0.32, pitch: -0.02 },
+  { id: '09_zone6_plant_yellow_slit', targetFile: '09_zone6_plant_yellow_slit.webp', x: 14.0, z: 20.6, yaw: 1.57, pitch: -0.02 },
+  { id: '10_phase3_red_escape', targetFile: '10_phase3_red_escape.webp', x: 7.4, z: 20.6, yaw: 1.57, pitch: -0.02 },
+];
 
 export interface MCPDebugSnapshot {
   drawCalls: number;
@@ -66,7 +87,7 @@ export class GameEngine {
     const initW = window.innerWidth;
     const initH = window.innerHeight;
 
-    // 1. WebGLRenderer (universal mobile & desktop compatibility)
+    // 1. WebGLRenderer with AgX Filmic Tone Mapping (prevents neon/lightbox/TV blowout!)
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: false,
@@ -75,16 +96,16 @@ export class GameEngine {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(initW, initH);
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.04;
+    this.renderer.toneMapping = THREE.AgXToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
 
-    // 2. Scene + Midnight FogExp2 + PMREM Midnight Wet-Market IBL Reflection Map
+    // 2. Scene + Deep P.T.-style Midnight FogExp2 + PMREM Midnight Wet-Market IBL Reflection Map
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#06090D');
-    this.scene.fog = new THREE.FogExp2('#06090D', 0.06);
+    this.scene.background = new THREE.Color('#04070B');
+    this.scene.fog = new THREE.FogExp2('#04070B', 0.048);
     this.envTexture = buildMidnightMarketEnvironment(this.renderer);
     this.scene.environment = this.envTexture;
-    this.scene.environmentIntensity = 0.52;
+    this.scene.environmentIntensity = 0.56;
 
     this.camera = new THREE.PerspectiveCamera(
       computeResponsiveBaseFov(initW, initH),
@@ -102,33 +123,28 @@ export class GameEngine {
     this.anomalies = new MarketAnomalySystem(this.mapData, this.textures);
     this.scene.add(this.anomalies.root);
 
-    // 4. pmndrs/postprocessing SINGLE merged EffectPass (ACES_FILMIC + Subtle Selective Bloom + Micro-Grain + Vignette)
+    // 4. pmndrs/postprocessing SINGLE merged EffectPass:
+    //    Half-Res High-Threshold Selective Bloom -> AgX ToneMapping -> Merged HK Horror Grading (S-Curve + Vignette + Edge CA + Luma Film Grain)
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
 
     const bloom = new BloomEffect({
       mipmapBlur: true,
-      luminanceThreshold: 0.82,
-      intensity: 0.34,
-      radius: 0.52,
-    });
-    const noise = new NoiseEffect({ premultiply: true });
-    noise.blendMode.opacity.value = 0.038;
-    const vignette = new VignetteEffect({
-      eskil: false,
-      offset: 0.24,
-      darkness: 0.64,
+      resolutionScale: 0.5,
+      luminanceThreshold: 0.88,
+      intensity: 0.28,
+      radius: 0.48,
     });
     const toneMapping = new ToneMappingEffect({
-      mode: ToneMappingMode.ACES_FILMIC,
+      mode: ToneMappingMode.AGX,
     });
+    const horrorGrading = new HorrorGradingEffect();
 
     const mergedEffectPass = new EffectPass(
       this.camera,
       bloom,
-      noise,
-      vignette,
-      toneMapping
+      toneMapping,
+      horrorGrading
     );
     this.composer.addPass(mergedEffectPass);
 
@@ -504,28 +520,41 @@ export class GameEngine {
   };
 
   private exposeDebugHandle(): void {
-    const getSnapshot = (): MCPDebugSnapshot => ({
-      drawCalls: this.renderer.info.render.calls,
-      triangles: this.renderer.info.render.triangles,
-      activePointLights:
-        this.world.dynamicLights.length + (this.player.flashlightBounceLight.intensity > 0.01 ? 1 : 0),
-      highQuality: this.highQuality,
-      dpr: this.renderer.getPixelRatio(),
-      fov: Number(this.camera.fov.toFixed(1)),
-      aspect: Number(this.camera.aspect.toFixed(3)),
-      phase: this.director.phase,
-      zoneId: this.currentZoneId || 'zone1_entrance',
-      playerPos: {
-        x: Number(this.player.footPosition.x.toFixed(2)),
-        y: Number(this.camera.position.y.toFixed(2)),
-        z: Number(this.player.footPosition.z.toFixed(2)),
-      },
-    });
+    const getSnapshot = (): MCPDebugSnapshot => {
+      let calls = this.renderer.info.render.calls;
+      let triangles = this.renderer.info.render.triangles;
+      if (calls <= 2) {
+        this.renderer.render(this.scene, this.camera);
+        calls = this.renderer.info.render.calls;
+        triangles = this.renderer.info.render.triangles;
+      }
+      return {
+        drawCalls: calls,
+        triangles,
+        activePointLights:
+          this.world.dynamicLights.length + (this.player.flashlightBounceLight.intensity > 0.01 ? 1 : 0),
+        highQuality: this.highQuality,
+        dpr: this.renderer.getPixelRatio(),
+        fov: Number(this.camera.fov.toFixed(1)),
+        aspect: Number(this.camera.aspect.toFixed(3)),
+        phase: this.director.phase,
+        zoneId: this.currentZoneId || 'zone1_entrance',
+        playerPos: {
+          x: Number(this.player.footPosition.x.toFixed(2)),
+          y: Number(this.camera.position.y.toFixed(2)),
+          z: Number(this.player.footPosition.z.toFixed(2)),
+        },
+      };
+    };
+    (window as unknown as { __DEBUG_CAMERA_SHOTS: DebugCameraShot[] }).__DEBUG_CAMERA_SHOTS =
+      TEN_TARGET_CAMERA_SHOTS;
     (window as unknown as { __MCP_DEBUG__: unknown }).__MCP_DEBUG__ = {
       getSnapshot,
-      teleport: (x: number, z: number, yaw = 0) => {
+      cameraShots: TEN_TARGET_CAMERA_SHOTS,
+      teleport: (x: number, z: number, yaw = 0, pitch = 0) => {
         this.player.footPosition.set(x, 0, z);
         this.player.yaw = yaw;
+        this.player.pitch = pitch;
       },
       toggleQuality: () => this.toggleQualityMode(),
     };

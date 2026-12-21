@@ -106,8 +106,8 @@ export class MarketAnomalySystem {
     this.cctvGroup.visible = false;
     this.root.add(this.cctvGroup);
 
-    // 4. Indistinct Dark Raincoat Silhouette down 日豐豆品 Narrow Alley
-    this.buildRaincoatFigure();
+    // 4. Shadowy Hong Kong Butcher Silhouette down 日豐豆品 Narrow Alley (2.5D Photorealistic Cutout, ZERO chess-piece primitives!)
+    this.buildRaincoatFigure(textures);
     this.raincoatGroup.visible = false;
     this.root.add(this.raincoatGroup);
 
@@ -155,12 +155,18 @@ export class MarketAnomalySystem {
     c.height = 512;
     const ctx = c.getContext('2d')!;
 
-    ctx.fillStyle = '#E6E2D8';
+    // Aged anti-blowout acrylic backing so flashlight never washes out map text
+    ctx.fillStyle = '#ACA79C';
+    ctx.fillRect(0, 0, 512, 512);
+    const grime = ctx.createRadialGradient(256, 256, 80, 256, 256, 360);
+    grime.addColorStop(0, 'rgba(20, 18, 16, 0.0)');
+    grime.addColorStop(1, 'rgba(20, 16, 14, 0.36)');
+    ctx.fillStyle = grime;
     ctx.fillRect(0, 0, 512, 512);
 
-    ctx.fillStyle = '#B81C22';
+    ctx.fillStyle = '#9A181E';
     ctx.fillRect(24, 24, 72, 34);
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = '#ECE8DE';
     ctx.font = `900 24px ${CJK_FONT}`;
     ctx.fillText('←', 48, 49);
 
@@ -168,34 +174,34 @@ export class MarketAnomalySystem {
     ctx.font = `700 22px ${CJK_FONT}`;
     ctx.fillText('尚鮮市場 01:44 AM 平面圖', 112, 48);
 
-    // Simplified color zones
-    ctx.fillStyle = '#D09C18';
+    // Simplified color zones (desaturated for realistic midnight readability)
+    ctx.fillStyle = '#A87D16';
     ctx.fillRect(72, 118, 240, 32);
-    ctx.fillStyle = '#8CA024';
+    ctx.fillStyle = '#6E7F1E';
     ctx.fillRect(72, 166, 232, 92);
-    ctx.fillStyle = '#5B8F9F';
+    ctx.fillStyle = '#487482';
     ctx.fillRect(54, 274, 164, 72);
-    ctx.fillStyle = '#CC6E86';
+    ctx.fillStyle = '#A4546B';
     ctx.fillRect(326, 142, 112, 174);
 
     // Highlighted 冷氣機房 box at South-Center with BETRAYED RED STAR inside!
-    ctx.fillStyle = '#2B2F36';
+    ctx.fillStyle = '#23272D';
     ctx.fillRect(198, 368, 122, 60);
-    ctx.strokeStyle = '#D91A24';
+    ctx.strokeStyle = '#C41620';
     ctx.lineWidth = 4;
     ctx.strokeRect(198, 368, 122, 60);
 
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = '#ECE8DE';
     ctx.font = `700 18px ${CJK_FONT}`;
     ctx.fillText('冷氣機房', 222, 420);
 
     // Moved ★ inside 冷氣機房
-    ctx.fillStyle = '#E01824';
+    ctx.fillStyle = '#D41620';
     ctx.font = `900 32px ${CJK_FONT}`;
     ctx.fillText('★', 244, 398);
 
     // Chilling betrayed warning note beside the star
-    ctx.fillStyle = '#B81018';
+    ctx.fillStyle = '#A01018';
     ctx.font = `900 24px ${CJK_FONT}`;
     ctx.fillText('★ 佢就喺你身後條巷', 112, 470);
 
@@ -204,9 +210,10 @@ export class MarketAnomalySystem {
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
       emissiveMap: tex,
-      emissive: new THREE.Color('#FFFFFF'),
-      emissiveIntensity: 0.48,
-      roughness: 0.35,
+      emissive: new THREE.Color('#D8D2C6'),
+      emissiveIntensity: 0.32,
+      roughness: 0.62,
+      metalness: 0.04,
     });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 1.06), mat);
     mesh.position.set(27.67, 1.48, 5.0);
@@ -214,26 +221,59 @@ export class MarketAnomalySystem {
     return mesh;
   }
 
-  private buildRaincoatFigure(): void {
-    // Low-poly indistinct dark wet raincoat figure (NO grotesque monster face — pure Flat 1404 dread)
-    const coatMat = new THREE.MeshStandardMaterial({
-      color: '#10161E',
-      roughness: 0.32, // wet plastic sheen
-      metalness: 0.12,
+  private buildRaincoatFigure(textures: TextureFactory): void {
+    // Photorealistic 2.5D Nano Banana 3 shadowy Hong Kong butcher cutout (roughness 0.96, zero glossy chess primitives!)
+    const propsAtlas = textures.getHorrorPropsAtlas();
+    const butcherUV = propsAtlas.uvMap['butcher_shadow'];
+
+    const butcherMat = new THREE.MeshStandardMaterial({
+      map: propsAtlas.map,
+      normalMap: propsAtlas.normalMap,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: propsAtlas.ormMap,
+      color: '#B8BEC6',
+      roughness: 0.96,
+      metalness: 0.0,
       transparent: true,
-      opacity: 0.9,
+      alphaTest: 0.08,
+      depthWrite: true,
+      side: THREE.DoubleSide,
     });
-    const torso = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.38, 10), coatMat);
-    torso.position.y = 0.88;
 
-    const shoulders = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 0.24, 10), coatMat);
-    shoulders.position.y = 1.48;
+    const cardGeo = new THREE.PlaneGeometry(1.18, 1.88, 4, 4);
+    const posAttr = cardGeo.getAttribute('position');
+    for (let i = 0; i < posAttr.count; i++) {
+      const nx = posAttr.getX(i) / 0.59;
+      posAttr.setZ(i, (1.0 - nx * nx) * 0.055);
+    }
+    cardGeo.computeVertexNormals();
+    remapUV(cardGeo, butcherUV);
+    const figureMesh = new THREE.Mesh(cardGeo, butcherMat);
+    figureMesh.position.y = 0.94;
+    this.raincoatGroup.add(figureMesh);
 
-    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), coatMat);
-    hood.position.set(0, 1.72, 0.02);
-    hood.scale.set(0.95, 1.12, 1.05);
-
-    this.raincoatGroup.add(torso, shoulders, hood);
+    // Soft feathered dark shadow mist halo behind silhouette so edges dissolve into corridor gloom
+    const mistCanvas = document.createElement('canvas');
+    mistCanvas.width = 128;
+    mistCanvas.height = 128;
+    const mCtx = mistCanvas.getContext('2d')!;
+    const g = mCtx.createRadialGradient(64, 68, 8, 64, 64, 62);
+    g.addColorStop(0.0, 'rgba(4, 7, 11, 0.72)');
+    g.addColorStop(0.52, 'rgba(6, 10, 15, 0.34)');
+    g.addColorStop(1.0, 'rgba(6, 10, 15, 0.0)');
+    mCtx.fillStyle = g;
+    mCtx.fillRect(0, 0, 128, 128);
+    const mistTex = new THREE.CanvasTexture(mistCanvas);
+    const mistMat = new THREE.MeshBasicMaterial({
+      map: mistTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+    });
+    const mistPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 2.08), mistMat);
+    mistPlane.position.set(0, 0.98, -0.06);
+    this.raincoatGroup.add(mistPlane);
   }
 
   private buildRedFloorArrowRoute(uvRect: UVRect): void {
@@ -326,8 +366,11 @@ export class MarketAnomalySystem {
     if (wp && director.phase === 2) {
       this.raincoatGroup.visible = true;
       this.raincoatGroup.position.set(wp.x, 0, wp.z);
-      // Face toward player silently, completely motionless while stared at
+      // Face toward player silently with eerie subtle breathing sway
       this.raincoatGroup.rotation.y = Math.atan2(playerX - wp.x, playerZ - wp.z);
+      this.raincoatGroup.rotation.z = Math.sin(elapsedSec * 0.85) * 0.014;
+      const breath = 1.0 + Math.sin(elapsedSec * 1.45) * 0.012;
+      this.raincoatGroup.scale.set(1.0, breath, 1.0);
     } else {
       this.raincoatGroup.visible = false;
     }
