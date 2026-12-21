@@ -413,7 +413,7 @@ export class PlayerController {
 
         const joyAutoJog = this.joyVec.y >= 0.86 && joyMag >= 0.88;
         const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || joyAutoJog;
-        const speed = sprint ? this.mapData.meta.player.sprintSpeed : this.mapData.meta.player.walkSpeed;
+        const speed = (sprint ? this.mapData.meta.player.sprintSpeed : this.mapData.meta.player.walkSpeed) * 0.70;
 
         this.forwardDir.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
         this.rightDir.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
@@ -428,7 +428,7 @@ export class PlayerController {
         this.collider.resolveCapsule(this.footPosition, this.mapData.meta.player.radius, 1.75);
 
         this.isMoving = true;
-        this.stepCycle += clampedDt * (sprint ? 11.2 : 8.0) * Math.min(1, mag);
+        this.stepCycle += clampedDt * (sprint ? 11.2 : 8.0) * 0.70 * Math.min(1, mag);
 
         const curSin = Math.sin(this.stepCycle);
         if (this.lastStepSin >= -0.7 && curSin < -0.7) {
