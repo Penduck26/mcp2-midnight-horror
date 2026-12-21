@@ -1,6 +1,6 @@
 # 《尚鮮市場 01:44 AM》開發進度與架構狀態（STATE）
 
-> **最後更新**：2026-12-20（**階段二 Elevated Horror 4 階段心理異變＋純 Web Audio HRTF 空間聲學＋全自動化邏輯測試已完成並全數 PASS**）
+> **最後更新**：2026-12-20（**畫面升級第一階段：PBR 貼圖＋離線 3-Bounce GI 烘焙＋2.5D 街市血肉資產已完成；Elevated Horror 4 階段邏輯與 HRTF 聲學維持不變**）
 
 ---
 
@@ -39,3 +39,23 @@
 | **`dist/` 總體積** | `< 5 MB` | **`747,374 bytes`（~748 KB / 0.71 MB，gzip ~200 KB）** | ✅ PASS |
 | **Draw Calls 結構估算** | `< 120` | **約 58 個合併 Mesh / InstancedMesh 批次**（嚴格鎖定 6 盞動態 PointLight） | ✅ PASS |
 | **三視窗實機排版驗證** | 零重疊零溢出 | 直向 `390×844`、橫向 `844×390`、桌面 `1440×900` 全數通過 | ✅ PASS |
+
+---
+
+## 4. 畫面升級第一階段（Graphics Upgrade Phase 1）
+
+| 項目 | 內容 |
+| :--- | :--- |
+| 合約與靶心圖 | [GRAPHICS_UPGRADE_CONTRACT.md](file:///home/antigravity/Penduck26/mcp2-midnight-horror/docs/GRAPHICS_UPGRADE_CONTRACT.md)、`docs/target-renders/01..10.webp`（`gemini-nano-banana-3` 生成） |
+| PBR 貼圖 | 15 套 1024px WebP（Albedo＋OpenGL Normal＋ORM）共 45 檔 ≈ 4.0 MB，Poly Haven CC0 掃描＋Nano Banana 3 去背肉類／燒味／魚類（`organic_stock_1k`）＋暗紅濕漬／逃生地貼 Decal（`butcher_decals_1k`）；由 `npm run build:pbr` 重建 |
+| 離線 GI 烘焙 | `npm run bake:lightmaps`：3-Bounce Radiosity `market_gi_lm.webp`（2048², 75 KB）＋18-Ray Contact AO `market_ao.webp`（2048², 60 KB），`uv1` 通道，烘焙耗時 ~101 s |
+| 即時著色器 | `WetFloorMaterial`（乾磚／鏡面水窪、8 個面光源反射）、`VolumetricConeMaterial`、`MidnightIBL`（PMREM）、手電筒 Cookie＋BVH 1-Bounce 補光；省電模式可關閉 |
+| Phase 2 連動 | `cleaver_chop_heard` → 掛肉擺幅 1.0× → 3.8×（14 秒衰減至 1.65×）＋濕漬高光增強 |
+| 已清除舊破綻 | 死魚報紙天花、`wireframe` 籠燈／車架、懸浮白碗、`精肉 SELECTED` 穿模、空黑盒檔口、卡通紅箭咀、管理處黑洞 |
+| `npx tsc --noEmit` | 0 Errors |
+| `npm test` | **3 份測試檔 19/19 PASS**（新增 [graphicsUpgradeContract.test.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/__tests__/graphicsUpgradeContract.test.ts)） |
+| `dist/` 總體積 | **5,195,348 bytes（≈ 4.95 MiB，上限 12 MB）** |
+| 實機模擬（Playwright，`390×844`，SwiftShader） | 7 個視角＋省電模式開關：0 console 錯誤、0 個 4xx/5xx。省電模式（直接渲染）實測 **24 Draw Calls／12,194 三角形**；高畫質模式 `renderer.info` 只反映最後後製 pass（讀數 1），非場景真實數字 |
+| 動態光源 | 最多 6 盞池化 PointLight＋手電筒 SpotLight＋1 盞補光 PointLight ≤ 8 |
+| 私隱 | 用戶 4 張街市參考相只存於臨時上傳區，未入倉庫；`.gitignore` 排除 `upload/`、`raw-refs/`、`tmp-refs/` |
+| 未做／待實機回饋 | 暗紅血水濕漬濃度、水窪覆蓋率、肉類貼圖細節，待手機實機試玩後微調 |

@@ -78,9 +78,9 @@ export function prepareForMerge(
     const count = geo.getAttribute('position').count;
     geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
   }
-  // Keep only position, normal, uv so mergeGeometries never mismatches attributes
+  // Keep position, normal, uv, and optional uv1 (Lightmap/AO UV2) consistent for mergeGeometries
   for (const key of Object.keys(geo.attributes)) {
-    if (key !== 'position' && key !== 'normal' && key !== 'uv') {
+    if (key !== 'position' && key !== 'normal' && key !== 'uv' && key !== 'uv1') {
       geo.deleteAttribute(key);
     }
   }

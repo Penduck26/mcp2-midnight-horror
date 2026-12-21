@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { MapInteractableConfig, MCPFreshMapData } from '../types/map';
 import type { BVHCollisionWorld } from '../physics/BVHCollision';
+import { createVolumetricConeMaterial } from '../shaders/VolumetricConeMaterial';
 
 export interface PlayerControlCallbacks {
   onInteract: () => void;
@@ -36,6 +37,8 @@ export class PlayerController {
   public readonly camera: THREE.PerspectiveCamera;
   public readonly flashlight: THREE.SpotLight;
   public readonly flashlightTarget = new THREE.Object3D();
+  public readonly flashlightBounceLight: THREE.PointLight;
+  public readonly flashlightBeamMesh: THREE.Mesh;
   public readonly footPosition = new THREE.Vector3();
 
   public yaw: number;
@@ -52,12 +55,14 @@ export class PlayerController {
   private readonly mapData: MCPFreshMapData;
   private readonly canvas: HTMLCanvasElement;
   private readonly callbacks: PlayerControlCallbacks;
+  private readonly beamMat: THREE.ShaderMaterial;
 
   private lookPointerId: number | null = null;
   private lastLookX = 0;
   private lastLookY = 0;
   private lastStepSin = 0;
   private controlsSuspended = true;
+  private highQualityEffects = true;
 
   // Sensitivity, Dynamic FOV, Zoom & 180-degree Quick Turn
   private lookSensitivity = 1.0;
@@ -74,6 +79,11 @@ export class PlayerController {
   private readonly moveVec = new THREE.Vector3();
   private readonly camDir = new THREE.Vector3();
   private readonly toTarget = new THREE.Vector3();
+  private readonly bounceRay = new THREE.Ray();
+  private readonly bounceTargetPos = new THREE.Vector3();
+  private readonly bounceHitNormal = new THREE.Vector3();
+  private readonly beamQuat = new THREE.Quaternion();
+  private readonly beamUpAxis = new THREE.Vector3(0, -1, 0);
 
   constructor(
     camera: THREE.PerspectiveCamera,
@@ -81,7 +91,8 @@ export class PlayerController {
     collider: BVHCollisionWorld,
     mapData: MCPFreshMapData,
     canvas: HTMLCanvasElement,
-    callbacks: PlayerControlCallbacks
+    callbacks: PlayerControlCallbacks,
+    cookieTexture?: THREE.Texture
   ) {
     this.camera = camera;
     this.collider = collider;
@@ -98,15 +109,42 @@ export class PlayerController {
     this.camera.fov = this.currentFov;
     this.camera.updateProjectionMatrix();
 
-    // Player handheld flashlight (narrow moody warm-white LED beam)
-    this.flashlight = new THREE.SpotLight('#FFF4DF', 18.0, 17.5, Math.PI * 0.21, 0.58, 1.65);
+    // 1. Player handheld flashlight (Cree tactical LED with soft optical cookie projection)
+    this.flashlight = new THREE.SpotLight('#FFF4DF', 21.0, 18.5, Math.PI * 0.22, 0.65, 1.65);
     this.flashlight.castShadow = false;
+    if (cookieTexture) {
+      this.flashlight.map = cookieTexture;
+    }
     this.flashlight.target = this.flashlightTarget;
     scene.add(this.flashlight);
     scene.add(this.flashlightTarget);
 
+    // 2. Real-time 1-Bounce Diffuse Wall Fill Light (strictly within <= 8 total dynamic lights budget!)
+    this.flashlightBounceLight = new THREE.PointLight('#FFE8C8', 0, 6.8, 2.0);
+    this.flashlightBounceLight.castShadow = false;
+    scene.add(this.flashlightBounceLight);
+
+    // 3. Ultra-subtle humid dust-mote volumetric flashlight beam cone
+    const coneLen = 4.6;
+    const coneGeo = new THREE.ConeGeometry(0.95, coneLen, 18, 1, true);
+    // Shift apex to local (0,0,0) and open cone along -Y so quaternion aligns -Y -> camDir
+    coneGeo.translate(0, -coneLen * 0.5, 0);
+    this.beamMat = createVolumetricConeMaterial('#FFF2DA', 0.042, 2.25);
+    this.flashlightBeamMesh = new THREE.Mesh(coneGeo, this.beamMat);
+    this.flashlightBeamMesh.frustumCulled = false;
+    this.flashlightBeamMesh.renderOrder = 12;
+    scene.add(this.flashlightBeamMesh);
+
     this.bindEvents();
     this.syncCameraAndLight(0);
+  }
+
+  public setHighQualityEffects(enabled: boolean): void {
+    this.highQualityEffects = enabled;
+    if (!enabled) {
+      this.flashlightBeamMesh.visible = false;
+      this.flashlightBounceLight.intensity = 0;
+    }
   }
 
   public updateViewportFov(width: number, height: number): void {
@@ -175,6 +213,10 @@ export class PlayerController {
   public toggleFlashlight(): boolean {
     this.flashlightOn = !this.flashlightOn;
     this.flashlight.visible = this.flashlightOn;
+    if (!this.flashlightOn) {
+      this.flashlightBeamMesh.visible = false;
+      this.flashlightBounceLight.intensity = 0;
+    }
     this.callbacks.onToggleFlashlightChange(this.flashlightOn);
     return this.flashlightOn;
   }
@@ -425,13 +467,61 @@ export class PlayerController {
     this.camera.getWorldDirection(this.camDir);
     this.flashlight.position.set(
       this.camera.position.x + Math.cos(this.yaw) * 0.14,
-      this.camera.position.y - 0.12,
+      this.camera.position.y - 0.13,
       this.camera.position.z - Math.sin(this.yaw) * 0.14
     );
     this.flashlightTarget.position
       .copy(this.camera.position)
       .addScaledVector(this.camDir, 6.0);
     this.flashlightTarget.updateMatrixWorld();
+
+    const activeBeam = this.flashlightOn && this.flashlight.visible && !this.controlsSuspended;
+    this.flashlightBeamMesh.visible = activeBeam && this.highQualityEffects;
+    if (this.flashlightBeamMesh.visible) {
+      this.beamMat.uniforms.uTime.value = elapsedSec;
+      this.flashlightBeamMesh.position.copy(this.flashlight.position);
+      this.beamQuat.setFromUnitVectors(this.beamUpAxis, this.camDir);
+      this.flashlightBeamMesh.quaternion.copy(this.beamQuat);
+    }
+
+    // Real-time 1-Bounce Wall Diffuse Fill via fast three-mesh-bvh raycast (< 0.02 ms)
+    if (activeBeam && this.highQualityEffects) {
+      this.bounceRay.origin.copy(this.camera.position);
+      this.bounceRay.direction.copy(this.camDir);
+      const hit = this.collider.bvh.raycastFirst(this.bounceRay, THREE.DoubleSide, 0.2, 9.2);
+      if (hit && hit.distance < 9.2) {
+        if (hit.face) {
+          this.bounceHitNormal.copy(hit.face.normal);
+          if (this.bounceHitNormal.dot(this.camDir) > 0) this.bounceHitNormal.negate();
+        } else {
+          this.bounceHitNormal.copy(this.camDir).negate();
+        }
+        this.bounceTargetPos.copy(hit.point).addScaledVector(this.bounceHitNormal, 0.36);
+        this.flashlightBounceLight.position.lerp(this.bounceTargetPos, 0.35);
+
+        // Subtle indirect bounce color tint from hit micro-zone surfaces
+        if (hit.point.x < 12 && hit.point.z >= 8 && hit.point.z < 16) {
+          this.flashlightBounceLight.color.set('#FFD2CC'); // warm terracotta/butcher bounce
+        } else if (hit.point.z >= 16) {
+          this.flashlightBounceLight.color.set('#D6EBE6'); // cool plant-room steel/concrete bounce
+        } else if (hit.point.x >= 24 && hit.point.z >= 10) {
+          this.flashlightBounceLight.color.set('#FFE0B8'); // warm roast-wood bounce
+        } else {
+          this.flashlightBounceLight.color.set('#FFF0DC');
+        }
+
+        const bounceStrength = THREE.MathUtils.smoothstep(9.2 - hit.distance, 0.0, 7.6) * 2.85;
+        this.flashlightBounceLight.intensity = THREE.MathUtils.lerp(
+          this.flashlightBounceLight.intensity,
+          bounceStrength,
+          0.28
+        );
+      } else {
+        this.flashlightBounceLight.intensity *= 0.82;
+      }
+    } else {
+      this.flashlightBounceLight.intensity = 0;
+    }
   }
 
   private updateInteractableTarget(): void {

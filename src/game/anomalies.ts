@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { MCPFreshMapData } from '../types/map';
 import type { TextureFactory } from '../textures/TextureFactory';
 import type { BVHCollisionWorld } from '../physics/BVHCollision';
+import { remapUV, type UVRect } from '../world/GeometryUtils';
 import { RAINCOAT_WAYPOINTS, type MarketDirector } from './marketDirector';
 
 const CJK_FONT = '"Noto Sans TC", "PingFang HK", "Microsoft JhengHei", sans-serif';
@@ -12,7 +13,7 @@ const CJK_FONT = '"Noto Sans TC", "PingFang HK", "Microsoft JhengHei", sans-seri
  * 2. Phase 1 Silent animated roller shutter for 泰富海南雞 M102 (half-open -> full closed when looking away >2s)
  * 3. Phase 2 Dynamic low-FPS (~4 FPS) B&W overhead CCTV CanvasTexture on the 3 central TCL screens
  * 4. Phase 2 Raincoat shadow figure down 日豐豆品 narrow alley with three-mesh-bvh line-of-sight freeze/advance
- * 5. Phase 3 Glowing crimson red-arrow escape route on the floor from 管理處 -> 西南角緊急出口 + Po Lam dawn glow
+ * 5. Phase 3 Worn dark-red retroreflective floor evacuation decals from 管理處 -> 西南角緊急出口 + Po Lam dawn glow
  */
 export class MarketAnomalySystem {
   public readonly root = new THREE.Group();
@@ -39,9 +40,9 @@ export class MarketAnomalySystem {
   private readonly toRaincoatScratch = new THREE.Vector3();
   private readonly raincoatTargetScratch = new THREE.Vector3();
 
-  // Phase 3: Red Floor Escape Arrows (InstancedMesh = 1 Draw Call) + Po Lam Dawn Glow
+  // Phase 3: Worn Dark-Red Retroreflective Floor Evacuation Decals (InstancedMesh = 1 Draw Call) + Po Lam Dawn Glow
   private readonly redArrowGroup = new THREE.Group();
-  private readonly redArrowMat: THREE.MeshBasicMaterial;
+  private readonly redArrowMat: THREE.MeshStandardMaterial;
   private readonly dawnGlowMesh: THREE.Mesh;
 
   constructor(mapData: MCPFreshMapData, textures: TextureFactory) {
@@ -56,17 +57,19 @@ export class MarketAnomalySystem {
     const shutterSet = textures.getRollerShutterSet();
     const m102Mat = new THREE.MeshStandardMaterial({
       map: shutterSet.map,
-      bumpMap: shutterSet.bumpMap,
-      bumpScale: 0.035,
-      roughness: 0.46,
-      metalness: 0.68,
+      normalMap: shutterSet.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: shutterSet.ormMap,
+      metalnessMap: shutterSet.ormMap,
+      roughness: 0.72,
+      metalness: 0.78,
     });
     this.m102ShutterMesh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.4, 5.6), m102Mat);
     this.m102ShutterMesh.position.set(31.92, 2.42 - (2.4 * this.m102ShutterRatio) * 0.5, 13.5);
     this.m102ShutterMesh.scale.set(1, this.m102ShutterRatio, 1);
     this.root.add(this.m102ShutterMesh);
 
-    // 3. Dynamic Low-FPS Monochrome Overhead CCTV Overlay on the 3 Blue TCL Screens
+    // 3. Dynamic Low-FPS Monochrome Overhead CCTV Overlay recessed inside the 3D TCL Monitor Bezels
     this.cctvCanvas = document.createElement('canvas');
     this.cctvCanvas.width = 512;
     this.cctvCanvas.height = 256;
@@ -80,20 +83,25 @@ export class MarketAnomalySystem {
 
     const cctvMat = new THREE.MeshBasicMaterial({
       map: this.cctvTexture,
-      side: THREE.DoubleSide,
     });
-    const tclCenter = new THREE.Vector3(18.1, 3.18, 9.5);
+    const tclCenter = new THREE.Vector3(18.1, 3.16, 9.5);
     for (let i = 0; i < 3; i++) {
-      const offset = (i - 1) * 1.56;
+      const offset = (i - 1) * 1.58;
       const angle = 0.28 + (i - 1) * -0.08;
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 0.86), cctvMat);
-      plane.position.set(
-        tclCenter.x + offset * Math.cos(0.28) + 0.025,
-        tclCenter.y,
-        tclCenter.z - offset * Math.sin(0.28) + 0.025
-      );
-      plane.rotation.y = angle;
-      this.cctvGroup.add(plane);
+      const mx = tclCenter.x + offset * Math.cos(0.28);
+      const mz = tclCenter.z - offset * Math.sin(0.28);
+      const sinA = Math.sin(angle);
+      const cosA = Math.cos(angle);
+
+      const frontPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.436, 0.836), cctvMat);
+      frontPlane.position.set(mx + 0.0445 * sinA, tclCenter.y, mz + 0.0445 * cosA);
+      frontPlane.rotation.y = angle;
+      this.cctvGroup.add(frontPlane);
+
+      const backPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.436, 0.836), cctvMat);
+      backPlane.position.set(mx - 0.0445 * sinA, tclCenter.y, mz - 0.0445 * cosA);
+      backPlane.rotation.y = angle + Math.PI;
+      this.cctvGroup.add(backPlane);
     }
     this.cctvGroup.visible = false;
     this.root.add(this.cctvGroup);
@@ -103,14 +111,27 @@ export class MarketAnomalySystem {
     this.raincoatGroup.visible = false;
     this.root.add(this.raincoatGroup);
 
-    // 5. Phase 3 Glowing Red Floor Escape Arrows (管理處 -> 西南角緊急出口)
-    this.redArrowMat = new THREE.MeshBasicMaterial({
-      color: '#FF1E2A',
+    // 5. Phase 3 Worn Scuffed Dark-Red Retroreflective Floor Evacuation Decals (管理處 -> 西南角緊急出口)
+    const decalAtlas = textures.getButcherDecalAtlas();
+    this.redArrowMat = new THREE.MeshStandardMaterial({
+      map: decalAtlas.map,
+      normalMap: decalAtlas.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: decalAtlas.ormMap,
+      metalnessMap: decalAtlas.ormMap,
+      color: '#B8343A',
+      emissive: new THREE.Color('#7E0E16'),
+      emissiveIntensity: 0.42,
+      roughness: 0.42,
+      metalness: 0.22,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.84,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     });
-    this.buildRedFloorArrowRoute();
+    this.buildRedFloorArrowRoute(decalAtlas.uvMap['worn_red_exit_decal']);
     this.redArrowGroup.visible = false;
     this.root.add(this.redArrowGroup);
 
@@ -188,7 +209,7 @@ export class MarketAnomalySystem {
       roughness: 0.35,
     });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 1.06), mat);
-    mesh.position.set(27.66, 1.48, 5.0);
+    mesh.position.set(27.67, 1.48, 5.0);
     mesh.rotation.y = Math.PI / 2;
     return mesh;
   }
@@ -215,49 +236,25 @@ export class MarketAnomalySystem {
     this.raincoatGroup.add(torso, shoulders, hood);
   }
 
-  private buildRedFloorArrowRoute(): void {
-    // Glowing red chevron arrow texture
-    const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
-    const ctx = c.getContext('2d')!;
-    ctx.clearRect(0, 0, 128, 128);
-    ctx.strokeStyle = '#FF2230';
-    ctx.lineWidth = 18;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(42, 22);
-    ctx.lineTo(94, 64);
-    ctx.lineTo(42, 106);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(14, 38);
-    ctx.lineTo(48, 64);
-    ctx.lineTo(14, 90);
-    ctx.stroke();
-
-    const arrowTex = new THREE.CanvasTexture(c);
-    arrowTex.colorSpace = THREE.SRGBColorSpace;
-    this.redArrowMat.map = arrowTex;
-    this.redArrowMat.needsUpdate = true;
-
-    // Floor red arrow waypoints from 管理處 (10.5, 20.4) -> West -> Southwest 緊急出口 (1.2, 21.8)
+  private buildRedFloorArrowRoute(uvRect: UVRect): void {
+    // Flush worn scuffed dark-red retroreflective floor evacuation decals from 管理處 (10.5, 20.4) -> 西南角緊急出口 (1.2, 21.8)
     const arrows: Array<{ x: number; z: number; rotY: number }> = [
       { x: 10.5, z: 20.4, rotY: Math.PI },
       { x: 8.6, z: 20.4, rotY: Math.PI },
       { x: 6.7, z: 20.4, rotY: Math.PI },
       { x: 4.8, z: 20.4, rotY: Math.PI },
       { x: 2.9, z: 20.4, rotY: Math.PI * 0.72 },
-      { x: 2.1, z: 21.4, rotY: Math.PI },
+      { x: 2.05, z: 21.4, rotY: Math.PI },
     ];
 
-    const geo = new THREE.PlaneGeometry(0.78, 0.78);
+    const geo = new THREE.PlaneGeometry(0.68, 0.68);
+    remapUV(geo, uvRect);
     geo.rotateX(-Math.PI / 2);
     const inst = new THREE.InstancedMesh(geo, this.redArrowMat, arrows.length);
+    inst.renderOrder = 2;
     const dummy = new THREE.Object3D();
     arrows.forEach((a, i) => {
-      dummy.position.set(a.x, 0.014, a.z);
+      dummy.position.set(a.x, 0.0045, a.z);
       dummy.rotation.set(0, a.rotY, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
@@ -335,10 +332,12 @@ export class MarketAnomalySystem {
       this.raincoatGroup.visible = false;
     }
 
-    // 5. Phase 3 Red Floor Escape Arrows pulsing softly toward Southwest Emergency Exit
+    // 5. Phase 3 Worn Dark-Red Retroreflective Floor Evacuation Decals catching crimson emergency pulse
     this.redArrowGroup.visible = director.redEmergencyActive && director.phase === 3;
     if (this.redArrowGroup.visible) {
-      this.redArrowMat.opacity = 0.55 + 0.35 * Math.sin(elapsedSec * 3.8);
+      const wave = 0.5 + 0.5 * Math.sin(elapsedSec * 3.2);
+      this.redArrowMat.emissiveIntensity = 0.24 + 0.36 * wave;
+      this.redArrowMat.opacity = 0.72 + 0.16 * wave;
     }
 
     // 6. Phase 4 Dawn Escape Glow at Southwest Emergency Exit

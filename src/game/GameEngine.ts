@@ -13,6 +13,7 @@ import rawMapData from '../data/mcp-fresh-map.json';
 import type { MCPFreshMapData } from '../types/map';
 import { TextureFactory } from '../textures/TextureFactory';
 import { MCPFreshWorld } from '../world/MCPFreshWorld';
+import { buildMidnightMarketEnvironment } from '../world/MidnightIBL';
 import { computeResponsiveBaseFov, PlayerController } from '../controls/PlayerController';
 import { HUDManager } from '../ui/HUDManager';
 import { M102_POS, MarketDirector, type DirectorEvent } from './marketDirector';
@@ -38,6 +39,8 @@ export class GameEngine {
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly composer: EffectComposer;
+  private readonly textures: TextureFactory;
+  private readonly envTexture: THREE.Texture;
   private readonly world: MCPFreshWorld;
   private readonly anomalies: MarketAnomalySystem;
   private readonly director: MarketDirector;
@@ -73,12 +76,15 @@ export class GameEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(initW, initH);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.04;
 
-    // 2. Scene + Midnight FogExp2
+    // 2. Scene + Midnight FogExp2 + PMREM Midnight Wet-Market IBL Reflection Map
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#06090D');
-    this.scene.fog = new THREE.FogExp2('#06090D', 0.062);
+    this.scene.fog = new THREE.FogExp2('#06090D', 0.06);
+    this.envTexture = buildMidnightMarketEnvironment(this.renderer);
+    this.scene.environment = this.envTexture;
+    this.scene.environmentIntensity = 0.52;
 
     this.camera = new THREE.PerspectiveCamera(
       computeResponsiveBaseFov(initW, initH),
@@ -87,31 +93,31 @@ export class GameEngine {
       46
     );
 
-    // 3. Procedural World + 4-Phase Elevated Horror Director & 3D Anomaly System
-    const textures = new TextureFactory();
-    this.world = new MCPFreshWorld(this.mapData, textures);
+    // 3. Photorealistic PBR + Baked 3-Bounce GI World + 4-Phase Elevated Horror Director & 3D Anomaly System
+    this.textures = new TextureFactory();
+    this.world = new MCPFreshWorld(this.mapData, this.textures);
     this.scene.add(this.world.root);
 
     this.director = new MarketDirector();
-    this.anomalies = new MarketAnomalySystem(this.mapData, textures);
+    this.anomalies = new MarketAnomalySystem(this.mapData, this.textures);
     this.scene.add(this.anomalies.root);
 
-    // 4. pmndrs/postprocessing SINGLE merged EffectPass (ACES_FILMIC + Bloom + Noise + Vignette)
+    // 4. pmndrs/postprocessing SINGLE merged EffectPass (ACES_FILMIC + Subtle Selective Bloom + Micro-Grain + Vignette)
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
 
     const bloom = new BloomEffect({
       mipmapBlur: true,
-      luminanceThreshold: 0.72,
-      intensity: 0.42,
-      radius: 0.55,
+      luminanceThreshold: 0.82,
+      intensity: 0.34,
+      radius: 0.52,
     });
     const noise = new NoiseEffect({ premultiply: true });
-    noise.blendMode.opacity.value = 0.045;
+    noise.blendMode.opacity.value = 0.038;
     const vignette = new VignetteEffect({
       eskil: false,
       offset: 0.24,
-      darkness: 0.62,
+      darkness: 0.64,
     });
     const toneMapping = new ToneMappingEffect({
       mode: ToneMappingMode.ACES_FILMIC,
@@ -145,7 +151,8 @@ export class GameEngine {
           this.audio.playPlayerFootstep();
           this.director.onPlayerFootstep(this.clock.elapsedTime);
         },
-      }
+      },
+      this.textures.getFlashlightCookieTexture()
     );
 
     this.hud = new HUDManager(hudRoot, this.mapData, {
@@ -203,6 +210,9 @@ export class GameEngine {
     this.renderer.setPixelRatio(targetDpr);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.composer.setSize(window.innerWidth, window.innerHeight);
+    this.scene.environmentIntensity = this.highQuality ? 0.52 : 0.25;
+    this.world.setHighQualityEffects(this.highQuality);
+    this.player.setHighQualityEffects(this.highQuality);
     return this.highQuality;
   }
 
@@ -343,6 +353,7 @@ export class GameEngine {
           this.hud.setSubtitle(this.director.getSubtitleZh());
           break;
         case 'cleaver_chop_heard':
+          this.world.triggerButcherCleaverAnomaly();
           this.audio.playCleaverOnWoodBlock(
             this.player.footPosition.x,
             this.player.footPosition.z,
@@ -419,6 +430,8 @@ export class GameEngine {
     this.camera.position.set(camX, camY, camZ);
     this.camera.lookAt(14.5, 1.72, 9.8 + Math.sin(elapsed * 0.18) * 0.8);
     this.player.flashlight.visible = false;
+    this.player.flashlightBeamMesh.visible = false;
+    this.player.flashlightBounceLight.intensity = 0;
   }
 
   private animate = (): void => {
@@ -494,7 +507,8 @@ export class GameEngine {
     const getSnapshot = (): MCPDebugSnapshot => ({
       drawCalls: this.renderer.info.render.calls,
       triangles: this.renderer.info.render.triangles,
-      activePointLights: this.world.dynamicLights.length,
+      activePointLights:
+        this.world.dynamicLights.length + (this.player.flashlightBounceLight.intensity > 0.01 ? 1 : 0),
       highQuality: this.highQuality,
       dpr: this.renderer.getPixelRatio(),
       fov: Number(this.camera.fov.toFixed(1)),
@@ -523,6 +537,8 @@ export class GameEngine {
     window.removeEventListener('orientationchange', this.handleOrientationChange);
     window.visualViewport?.removeEventListener('resize', this.handleResize);
     this.audio.dispose();
+    this.textures.dispose();
+    this.envTexture.dispose();
     this.composer.dispose();
     this.renderer.dispose();
   }

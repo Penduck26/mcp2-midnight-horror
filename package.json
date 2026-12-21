@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:pbr": "python3 scripts/buildPbrAssets.py",
+    "bake:lightmaps": "esbuild scripts/bakeLightmaps.ts --bundle --platform=node --format=esm --outfile=/tmp/bakeLightmaps.mjs && node /tmp/bakeLightmaps.mjs"
   },
   "dependencies": {
     "postprocessing": "^6.36.7",
