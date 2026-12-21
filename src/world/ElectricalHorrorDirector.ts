@@ -28,7 +28,7 @@ const BLOOD_RED = new THREE.Color('#DF1422');
  *      then twitches back to green — driving both PointLight color and wet-floor puddle reflections!
  */
 export interface StoryElectricalOverride {
-  mode: 'NONE' | 'BLACKOUT' | 'ZONE6_RED' | 'CHASE_EXTINGUISH';
+  mode: 'NONE' | 'BLACKOUT' | 'ZONE6_RED' | 'CHASE_EXTINGUISH' | 'ARC_FLICKER_5S_BLACKOUT';
   remainingSec: number;
   chaseElapsedSec: number;
 }
@@ -82,6 +82,14 @@ export class ElectricalHorrorDirector {
   }
 
   public getZoneModulation(zoneId: string): { intensityMult: number; overrideColor: THREE.Color | null } {
+    if (this.storyOverride.mode === 'ARC_FLICKER_5S_BLACKOUT' && this.storyOverride.remainingSec > 0) {
+      if (this.storyOverride.chaseElapsedSec < 5.0) {
+        const wave = Math.sin(this.storyOverride.chaseElapsedSec * 43.0) * Math.cos(this.storyOverride.chaseElapsedSec * 29.0);
+        return { intensityMult: wave > 0.04 ? 1.18 : 0.06, overrideColor: null };
+      }
+      // Final 0.8s pitch-black blackout before snapping cleanly back on!
+      return { intensityMult: 0.0, overrideColor: null };
+    }
     if (this.storyOverride.mode === 'BLACKOUT' && this.storyOverride.remainingSec > 0) {
       return { intensityMult: 0.0, overrideColor: null };
     }

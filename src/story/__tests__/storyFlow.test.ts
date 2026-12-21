@@ -291,4 +291,90 @@ describe('Phase A:《01:44 AM 尚鮮市場・鎖閘夜》5-Act Mystery Walkthrou
     expect(totalAudioBytes).toBeGreaterThan(50 * 1024);
     expect(totalAudioBytes).toBeLessThanOrEqual(550 * 1024);
   });
+
+  it('enforces 12-point polish invariants: zero Zone 1-6 in UI/Notices, zero subtitle bar, zero inspector blur, completed prop removal, 4x 10m smoke ghost, ceiling sparks, and -40% floor audio', async () => {
+    const fsMod = 'node:' + 'fs';
+    const pathMod = 'node:' + 'path';
+    const urlMod = 'node:' + 'url';
+    const fs = (await import(/* @vite-ignore */ fsMod)) as {
+      readFileSync(p: string, enc: 'utf8'): string;
+    };
+    const path = (await import(/* @vite-ignore */ pathMod)) as {
+      join(...p: string[]): string;
+      dirname(p: string): string;
+    };
+    const url = (await import(/* @vite-ignore */ urlMod)) as {
+      fileURLToPath(u: string): string;
+    };
+    const root = path.join(path.dirname(url.fileURLToPath(import.meta.url)), '../../..');
+
+    // 1. HUDManager has NO #subtitle-bar and has collapsed Notes drawer
+    const hudSrc = fs.readFileSync(path.join(root, 'src/ui/HUDManager.ts'), 'utf8');
+    expect(hudSrc).not.toContain('id="subtitle-bar"');
+    expect(hudSrc).toContain('hud-notes-drawer hidden');
+    expect(hudSrc).toContain('任務 / 筆記');
+
+    // 2. ObjectInspector3D has ZERO backdrop-filter blur on HTML layer
+    const inspSrc = fs.readFileSync(path.join(root, 'src/ui/ObjectInspector3D.ts'), 'utf8');
+    expect(inspSrc).not.toMatch(/backdrop-filter\s*:\s*blur/i);
+
+    // 3. ZERO "Zone 1..6" strings in STORY_NOTICES, REAL_PLACE_NAMES, objectives, and hints
+    const { STORY_NOTICES, REAL_PLACE_NAMES } = await import('../StoryQuestManager');
+    for (const n of Object.values(STORY_NOTICES)) {
+      expect(n.titleZh).not.toMatch(/Zone\s*[1-6]/i);
+      expect(n.bodyZh).not.toMatch(/Zone\s*[1-6]/i);
+    }
+    for (const label of Object.values(REAL_PLACE_NAMES)) {
+      expect(label).not.toMatch(/Zone\s*[1-6]/i);
+    }
+    const q = new StoryQuestManager();
+    for (const act of ['ACT1_NOTICE', 'ACT2_OFFICE', 'ACT3_BUTCHER', 'ACT4_ALLEY', 'ACT5_FUSEBOX', 'ACT6_ESCAPE', 'ENDING'] as const) {
+      q.act = act;
+      expect(q.getObjectiveTextZh()).not.toMatch(/Zone\s*[1-6]/i);
+      expect(q.getTargetZoneHint().labelZh).not.toMatch(/Zone\s*[1-6]/i);
+    }
+
+    // 4. Completed interactable prop is immediately removed from findNearestProp
+    const physics = new MarketPhysicsWorld(rawMapData as MCPFreshMapData);
+    const props = new StoryWorldProps(createMockTextureFactory(), physics);
+    const bucketPos = new THREE.Vector3(16.75, 0, 6.75);
+    expect(props.findNearestProp(bucketPos, q.completedInteractables)?.id).toBe('story_red_bucket');
+    q.acquireItem('office_key');
+    expect(q.isPropCompleted('story_red_bucket')).toBe(true);
+    expect(props.findNearestProp(bucketPos, q.completedInteractables)).toBeNull();
+
+    // 5. CorridorHauntingDirector 4x 10m sight-line triggers
+    const { CorridorHauntingDirector } = await import('../CorridorHauntingDirector');
+    const { ElectricalHorrorDirector } = await import('../../world/ElectricalHorrorDirector');
+    const { RealFoleyAudioEngine } = await import('../../audio/RealFoleyAudioEngine');
+    const haunting = new CorridorHauntingDirector();
+    const elec = new ElectricalHorrorDirector();
+    const foley = new RealFoleyAudioEngine();
+    expect(haunting.spots.length).toBe(4);
+    expect(RealFoleyAudioEngine.RIGID_BODY_IMPACT_GAIN_MULT).toBeCloseTo(0.60, 2);
+
+    q.reset();
+    q.markNoticeClosed('notice_1_emergency');
+    const spot1 = haunting.spots[0];
+    const pPos = new THREE.Vector3(spot1.pos.x, 0, spot1.pos.z - 10.0);
+    const out = haunting.update({
+      dt: 0.016,
+      elapsedSec: 1.0,
+      quest: q,
+      playerPos: pPos,
+      cameraForward: new THREE.Vector3(0, 0, 1),
+      electrical: elec,
+      foley,
+    });
+    expect(spot1.triggered).toBe(true);
+    expect(out.vacuumAmbienceMult).toBeCloseTo(0.70, 2);
+
+    // 6. CeilingSparkSystem single draw call burst & gravity update
+    const { CeilingSparkSystem } = await import('../../world/CeilingSparkSystem');
+    const sparks = new CeilingSparkSystem();
+    expect(sparks.emitters.length).toBe(5);
+    sparks.spawnBurst(new THREE.Vector3(10, 3.1, 10), 1, 0, 16);
+    sparks.update(0.05);
+    expect(sparks.mesh.visible).toBe(true);
+  });
 });

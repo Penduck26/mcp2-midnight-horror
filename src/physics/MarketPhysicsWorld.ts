@@ -301,13 +301,13 @@ export class MarketPhysicsWorld {
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (now - entry.lastImpactMs < 120) return;
       const impactVel = Math.abs(ev.contact.getImpactVelocityAlongNormal());
-      if (impactVel > 0.6) {
+      if (impactVel > 0.9) {
         entry.lastImpactMs = now;
         const pos = new THREE.Vector3(body.position.x, body.position.y, body.position.z);
         if (this.foleyRef) {
           this.foleyRef.playRigidBodyImpact(entry.materialKind, impactVel, pos, this.currentPlayerPos);
         } else if (this.audioRef) {
-          const gain = Math.min(1.0, (impactVel - 0.4) / 4.5);
+          const gain = Math.min(1.0, (impactVel - 0.7) / 4.5) * 0.6;
           this.audioRef.playPropImpact(entry.materialKind, pos, this.currentPlayerPos, gain);
         }
       }

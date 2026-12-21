@@ -59,20 +59,48 @@ export class ObjectInspector3D {
     this.camera.position.set(0, 0.05, 1.55);
     this.camera.lookAt(0, 0, 0);
 
-    // Clean dedicated studio lighting inside the isolated inspectScene (0 impact on main world PointLight budget!)
-    const amb = new THREE.AmbientLight('#8EA4B8', 0.85);
-    const keyLight = new THREE.DirectionalLight('#FFF0D4', 1.6);
-    keyLight.position.set(1.5, 2.2, 2.5);
-    const rimLight = new THREE.DirectionalLight('#4CA8C8', 0.75);
-    rimLight.position.set(-2.0, -1.0, -1.5);
-    this.scene.add(amb, keyLight, rimLight, this.pivot);
+    // 1. WebGL Dark Vignette Backdrop (rendered inside inspectScene behind pivot -> 100% RAZOR-SHARP 3D prop, ZERO CSS blur!)
+    const backdropMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {},
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.999, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          float d = length((vUv - 0.5) * vec2(1.15, 1.35));
+          float alpha = clamp(0.76 + smoothstep(0.25, 0.88, d) * 0.18, 0.0, 0.94);
+          gl_FragColor = vec4(0.015, 0.022, 0.032, alpha);
+        }
+      `,
+    });
+    const backdropQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), backdropMat);
+    backdropQuad.frustumCulled = false;
+    backdropQuad.renderOrder = -10;
+
+    // 2. Dramatic 3-point horror studio lighting (0 dynamic PointLights -> zero impact on main world budget!)
+    const amb = new THREE.AmbientLight('#5C6E7E', 0.65);
+    const keyLight = new THREE.DirectionalLight('#EEF4FA', 2.05);
+    keyLight.position.set(1.8, 2.4, 2.6);
+    const rimTeal = new THREE.DirectionalLight('#2EA89E', 1.05);
+    rimTeal.position.set(-2.4, 0.8, -1.6);
+    const rimAmber = new THREE.DirectionalLight('#C86A28', 0.65);
+    rimAmber.position.set(1.6, -1.8, -1.4);
+    this.scene.add(backdropQuad, amb, keyLight, rimTeal, rimAmber, this.pivot);
 
     if (typeof document !== 'undefined' && this.hostRoot) {
       const ov = document.createElement('div');
       ov.id = 'story-inspector-overlay';
       ov.style.cssText =
         'position:fixed;inset:0;z-index:45;display:none;flex-direction:column;justify-content:space-between;' +
-        'pointer-events:auto;background:rgba(4,7,11,0.52);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);' +
+        'pointer-events:auto;background:transparent;' +
         'touch-action:none;user-select:none;';
 
       const topBar = document.createElement('div');
@@ -196,23 +224,23 @@ export class ObjectInspector3D {
       this.overlayEl.style.display = 'flex';
       const meta: Record<InspectPropKind, { title: string; initHint: string; btn: string }> = {
         red_bucket: {
-          title: '倒扣紅色膠水桶（360° 翻轉檢查）',
-          initHint: '單指滑動翻轉膠桶，檢查桶底有冇貼住嘢……',
-          btn: '撕開桶底膠紙取銀匙',
+          title: '舊紅色膠水桶',
+          initHint: '單指滑動檢視物件',
+          btn: '撕開膠紙取銀匙',
         },
         foam_box: {
-          title: '封箱發泡膠魚箱（360° 檢查）',
-          initHint: '單指轉去側面，點擊生鏽鐵扣拆開箱蓋',
-          btn: '撥開雙鐵扣掀開箱蓋',
+          title: '封箱發泡膠箱',
+          initHint: '單指滑動檢視物件',
+          btn: '撥開鐵扣掀開箱蓋',
         },
         electrician_box: {
-          title: '生鏽金屬電工盒（盒底似有刮痕）',
-          initHint: '單指翻轉檢查盒底刮字，再轉回正面點擊金屬扣',
-          btn: '解開金屬扣打開電工盒',
+          title: '生鏽金屬電工盒',
+          initHint: '單指滑動檢視物件',
+          btn: '解開金屬扣打開鐵盒',
         },
         fuse_a: {
-          title: '高壓陶瓷保險絲 FUSE-A (60A)',
-          initHint: '單指旋轉檢視焦黑電弧痕與 60A 銅帽標籤',
+          title: '高壓陶瓷保險絲 FUSE-A',
+          initHint: '單指滑動檢視物件',
           btn: '收進道具欄',
         },
       };
@@ -255,29 +283,79 @@ export class ObjectInspector3D {
     this.hotspotMeshes.push(hs);
   }
 
+  private makeGrimeTexture(baseHex: string, stainHex: string, speckleCount = 220): THREE.CanvasTexture | null {
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 36; i++) {
+      const x = (i * 53) % 256;
+      const y = (i * 97) % 256;
+      const r = 10 + (i % 24);
+      const grad = ctx.createRadialGradient(x, y, 1, x, y, r);
+      grad.addColorStop(0, stainHex);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    for (let i = 0; i < speckleCount; i++) {
+      const x = (i * 71 + 13) % 256;
+      const y = (i * 43 + 29) % 256;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.09)' : 'rgba(12,8,6,0.22)';
+      ctx.fillRect(x, y, i % 5 === 0 ? 8 : 2, 1.5);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
   private buildPropModel(kind: InspectPropKind): void {
     this.clearPivot();
 
     if (kind === 'red_bucket') {
+      const grimeTex = this.makeGrimeTexture('#9C191F', 'rgba(22, 12, 10, 0.42)', 260);
+      const bucketMat = new THREE.MeshStandardMaterial({
+        map: grimeTex,
+        bumpMap: grimeTex,
+        bumpScale: 0.014,
+        roughness: 0.56,
+        metalness: 0.06,
+      });
       const bucket = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.22, 0.28, 0.42, 20, 1, false),
-        new THREE.MeshStandardMaterial({ color: '#A81C22', roughness: 0.42, metalness: 0.05 })
+        new THREE.CylinderGeometry(0.22, 0.28, 0.42, 28, 1, false),
+        bucketMat
       );
-      this.pivot.add(bucket);
+      const rimTop = new THREE.Mesh(new THREE.TorusGeometry(0.282, 0.015, 10, 28), bucketMat);
+      rimTop.rotation.x = Math.PI / 2;
+      rimTop.position.y = -0.195;
+      const rimMid = new THREE.Mesh(new THREE.TorusGeometry(0.272, 0.009, 8, 28), bucketMat);
+      rimMid.rotation.x = Math.PI / 2;
+      rimMid.position.y = -0.155;
+      const handle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.26, 0.006, 8, 24, Math.PI),
+        new THREE.MeshStandardMaterial({ color: '#7C868E', roughness: 0.48, metalness: 0.85 })
+      );
+      handle.position.set(0, -0.16, 0.04);
+      handle.rotation.x = 0.72;
+      this.pivot.add(bucket, rimTop, rimMid, handle);
 
-      // Bottom recessed base with translucent packing tape + 3D silver key!
+      // Bottom recessed base with translucent packing tape + serrated 3D silver key!
       const keyGroup = new THREE.Group();
-      const keyHead = new THREE.Mesh(
-        new THREE.TorusGeometry(0.036, 0.01, 8, 16),
-        new THREE.MeshStandardMaterial({ color: '#D6DDE4', roughness: 0.22, metalness: 0.92 })
-      );
-      const keyShaft = new THREE.Mesh(
-        new THREE.BoxGeometry(0.11, 0.014, 0.008),
-        new THREE.MeshStandardMaterial({ color: '#D6DDE4', roughness: 0.22, metalness: 0.92 })
-      );
-      keyShaft.position.x = 0.07;
-      keyGroup.add(keyHead, keyShaft);
-      keyGroup.position.set(-0.02, -0.215, 0);
+      const keyMat = new THREE.MeshStandardMaterial({ color: '#CFD8E0', roughness: 0.24, metalness: 0.94 });
+      const keyHead = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.01, 10, 18), keyMat);
+      const keyShaft = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.014, 0.008), keyMat);
+      keyShaft.position.x = 0.072;
+      const tooth1 = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.018, 0.007), keyMat);
+      tooth1.position.set(0.095, -0.014, 0);
+      const tooth2 = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.015, 0.007), keyMat);
+      tooth2.position.set(0.116, -0.012, 0);
+      keyGroup.add(keyHead, keyShaft, tooth1, tooth2);
+      keyGroup.position.set(-0.02, -0.214, 0);
       keyGroup.rotation.x = Math.PI / 2;
       this.pivot.add(keyGroup);
 
@@ -428,11 +506,11 @@ export class ObjectInspector3D {
     this.camera.position.z = isPortrait ? 1.88 : 1.42;
     this.camera.updateProjectionMatrix();
 
-    // Anti-softlock 5-second auto-hint + fallback action button!
-    if (!this.actionTriggered && this.openElapsed >= 5.0 && this.actionBtnEl) {
+    // Gentle non-spoiler nudge ONLY after 12 seconds without tapping hotspot
+    if (!this.actionTriggered && this.openElapsed >= 12.0 && this.actionBtnEl) {
       this.actionBtnEl.style.display = 'inline-block';
-      if (this.hintEl && this.activeKind === 'red_bucket') {
-        this.hintEl.textContent = '提示：單指向上滑動翻轉到底部，或直接點擊下方按鈕撕膠紙！';
+      if (this.hintEl) {
+        this.hintEl.textContent = '不妨翻轉四周睇吓';
       }
     }
 

@@ -1,5 +1,6 @@
 import type { MapInteractableConfig, MCPFreshMapData, MicroZoneConfig } from '../types/map';
 import {
+  REAL_PLACE_NAMES,
   STORY_ITEM_LABELS,
   STORY_NOTICES,
   type NoticeId,
@@ -32,12 +33,13 @@ export class HUDManager {
 
   private readonly ingameHud: HTMLElement;
   private readonly zoneLabel: HTMLElement;
+  private readonly notesToggleBtn: HTMLButtonElement;
+  private readonly notesDrawerEl: HTMLElement;
   private readonly storyObjectiveEl: HTMLElement;
   private readonly storyInvEl: HTMLElement;
   private readonly crosshair: HTMLElement;
   private readonly interactBtn: HTMLButtonElement;
   private readonly interactText: HTMLElement;
-  private readonly subtitleBar: HTMLElement;
   private readonly qualityBtn: HTMLButtonElement;
   private readonly muteBtn: HTMLButtonElement;
   private readonly mapBtn: HTMLButtonElement;
@@ -59,6 +61,12 @@ export class HUDManager {
   private isModalOpen = false;
   private gameStarted = false;
   private keypadBuffer = '';
+  private activeFloorplanState: {
+    canvas: HTMLCanvasElement;
+    betrayed: boolean;
+    redRouteActive: boolean;
+    targetHint: TargetZoneHint | null;
+  } | null = null;
 
   constructor(root: HTMLElement, mapData: MCPFreshMapData, callbacks: HUDCallbacks) {
     this.root = root;
@@ -67,11 +75,14 @@ export class HUDManager {
 
     this.root.innerHTML = `
       <div class="ingame-hud hidden" id="ingame-hud">
-        <div class="hud-top-left">
+        <div class="hud-top-left" id="hud-top-left">
           <div class="hud-clock">01:44 AM</div>
-          <div class="hud-zone" id="hud-zone">Zone 1・灰白立體花磚入口</div>
-          <div id="hud-story-objective" style="margin-top:4px;font-size:11.5px;line-height:1.35;color:#F0D89C;background:rgba(10,14,18,0.62);padding:4px 8px;border-left:2px solid #C4383E;border-radius:4px;max-width:210px;text-shadow:0 1px 4px #000;">目標：查看入口《管理處緊急停電通告》</div>
-          <div id="hud-story-inv" style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;max-width:220px;pointer-events:auto;"></div>
+          <div class="hud-zone" id="hud-zone">入口大堂・海天堂旁</div>
+          <button class="hud-notes-btn" id="btn-notes-toggle" type="button">任務 / 筆記 ▾</button>
+          <div class="hud-notes-drawer hidden" id="hud-notes-drawer">
+            <div id="hud-story-objective" style="color:#EED8A0;">查看入口海天堂旁牆邊《管理處緊急停電通告》</div>
+            <div id="hud-story-inv" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+          </div>
         </div>
 
         <div class="hud-top-right" id="hud-top-right">
@@ -87,8 +98,6 @@ export class HUDManager {
           <span class="interact-key">E</span>
           <span id="interact-text">查看平面圖</span>
         </button>
-
-        <div class="subtitle-bar" id="subtitle-bar">門已經拉閘鎖死，查看入口《管理處緊急停電通告》。</div>
 
         <div class="mobile-controls" id="mobile-controls">
           <div class="joy-zone" id="joy-zone">
@@ -133,12 +142,13 @@ export class HUDManager {
 
     this.ingameHud = this.root.querySelector('#ingame-hud')!;
     this.zoneLabel = this.root.querySelector('#hud-zone')!;
+    this.notesToggleBtn = this.root.querySelector('#btn-notes-toggle')!;
+    this.notesDrawerEl = this.root.querySelector('#hud-notes-drawer')!;
     this.storyObjectiveEl = this.root.querySelector('#hud-story-objective')!;
     this.storyInvEl = this.root.querySelector('#hud-story-inv')!;
     this.crosshair = this.root.querySelector('#hud-crosshair')!;
     this.interactBtn = this.root.querySelector('#btn-interact')!;
     this.interactText = this.root.querySelector('#interact-text')!;
-    this.subtitleBar = this.root.querySelector('#subtitle-bar')!;
     this.qualityBtn = this.root.querySelector('#btn-quality')!;
     this.muteBtn = this.root.querySelector('#btn-mute')!;
     this.mapBtn = this.root.querySelector('#btn-map')!;
@@ -178,6 +188,13 @@ export class HUDManager {
     topRight?.addEventListener('mousedown', (e) => e.stopPropagation());
     const cluster = this.root.querySelector<HTMLElement>('#touch-cluster');
     cluster?.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+    this.notesToggleBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.notesToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const collapsed = this.notesDrawerEl.classList.toggle('hidden');
+      this.notesToggleBtn.textContent = collapsed ? '任務 / 筆記 ▾' : '任務 / 筆記 ▴';
+    });
 
     // Title screen menu buttons
     this.root.querySelector<HTMLButtonElement>('#btn-start')!.addEventListener('click', () => {
@@ -310,12 +327,12 @@ export class HUDManager {
     this.crosshair.classList.toggle('zoomed', zooming);
   }
 
-  public setSubtitle(text: string): void {
-    this.subtitleBar.textContent = text;
+  public setSubtitle(_text: string): void {
+    // Bottom narration bar permanently removed for pure horror immersion.
   }
 
   public updateZoneDisplay(zone: MicroZoneConfig): void {
-    this.zoneLabel.textContent = `Zone ${zone.index}・${zone.nameZh}`;
+    this.zoneLabel.textContent = REAL_PLACE_NAMES[zone.id] ?? zone.nameZh;
   }
 
   public resetJoystick(): void {
@@ -519,45 +536,40 @@ export class HUDManager {
     playerX: number,
     playerZ: number,
     betrayed: boolean,
-    hasExitKeycard: boolean,
+    _hasExitKeycard: boolean,
     redRouteActive: boolean,
-    discoveredDigits: Array<string | null>,
-    targetHint: TargetZoneHint | null = null
+    _discoveredDigits: Array<string | null>,
+    targetHint: TargetZoneHint | null = null,
+    playerYaw = 0
   ): void {
-    const slotsHtml = discoveredDigits
-      .map((d) => `<div class="clue-slot">${d ?? '_'}</div>`)
-      .join('');
     this.openModal(`
-      <div class="title-badge">MCP FRESH 尚鮮市場・官方平面圖</div>
+      <div class="title-badge">尚鮮市場・場內實景平面圖</div>
       <canvas class="floorplan-canvas" id="live-floorplan" width="540" height="360"></canvas>
-      <div class="clue-strip">${slotsHtml}</div>
-      <p class="modal-body" style="font-size:12.5px;margin-bottom:12px;">
-        ${
-          targetHint
-            ? `當前調查紅圈：<strong>${targetHint.labelZh}</strong><br/>`
-            : ''
-        }
-        緊急出口狀態：<strong>${hasExitKeycard || redRouteActive ? '已解鎖／紅線導引' : '機房未供電上鎖'}</strong>
-        ${
-          betrayed
-            ? '<br/><span style="color:#ff4558;font-weight:700;">★ 紅星移咗入「冷氣機房」—— 旁邊多咗行細字：「佢就喺你身後條巷」</span>'
-            : ''
-        }
+      <p class="modal-body" style="font-size:11.5px;margin:8px 0 10px;line-height:1.5;">
+        <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#E01824;margin-right:4px;vertical-align:middle;"></span>紅點：閣下實時位置與視線方向
+        <span style="margin-left:10px;display:inline-block;width:11px;height:9px;border:1.5px dashed #C88A24;margin-right:4px;vertical-align:middle;"></span>虛線框：${targetHint ? targetHint.labelZh : '調查區域'}
       </p>
       <button class="primary-btn" id="btn-close-modal" type="button">收起平面圖</button>
     `);
 
     const canvas = this.modalCard.querySelector<HTMLCanvasElement>('#live-floorplan');
     if (canvas) {
-      this.drawLiveFloorplan(canvas, playerX, playerZ, betrayed, redRouteActive, targetHint);
+      this.activeFloorplanState = { canvas, betrayed, redRouteActive, targetHint };
+      this.drawLiveFloorplan(canvas, playerX, playerZ, playerYaw, betrayed, redRouteActive, targetHint, performance.now() * 0.001);
     }
+  }
+
+  public updateLiveFloorplan(playerX: number, playerZ: number, playerYaw: number, elapsedSec: number): void {
+    if (!this.isModalOpen || !this.activeFloorplanState) return;
+    const { canvas, betrayed, redRouteActive, targetHint } = this.activeFloorplanState;
+    this.drawLiveFloorplan(canvas, playerX, playerZ, playerYaw, betrayed, redRouteActive, targetHint, elapsedSec);
   }
 
   public showKeypadModal(breakerOn: boolean, discoveredDigits: Array<string | null>): void {
     this.keypadBuffer = '';
     const hint = discoveredDigits.map((d) => d ?? '_').join(' ');
     this.openModal(`
-      <div class="title-badge">EMERGENCY EXIT • 西南角緊急出口</div>
+      <div class="title-badge">EMERGENCY EXIT • 緊急出口</div>
       <h2 class="modal-title">保安電子密碼鎖</h2>
       <p class="modal-body" style="margin-bottom:10px;">
         ${
@@ -622,9 +634,11 @@ export class HUDManager {
     canvas: HTMLCanvasElement,
     px: number,
     pz: number,
-    betrayed: boolean,
+    playerYaw: number,
+    _betrayed: boolean,
     redRouteActive: boolean,
-    targetHint: TargetZoneHint | null = null
+    targetHint: TargetZoneHint | null = null,
+    elapsedSec = 0
   ): void {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -633,87 +647,118 @@ export class HUDManager {
     const sx = W / this.mapData.meta.dimensions.width;
     const sz = H / this.mapData.meta.dimensions.depth;
 
-    ctx.fillStyle = '#ECE7DC';
+    // Dark moody architectural blueprint parchment
+    ctx.fillStyle = '#181E24';
     ctx.fillRect(0, 0, W, H);
 
-    const zoneColors: Record<string, string> = {
-      zone1_entrance: 'rgba(220, 120, 146, 0.25)',
-      zone2_central_tcl: 'rgba(158, 178, 40, 0.28)',
-      zone3_roast_cooked: 'rgba(220, 120, 146, 0.34)',
-      zone4_butcher_pink: 'rgba(98, 158, 176, 0.30)',
-      zone5_sundries_alley: 'rgba(224, 168, 24, 0.28)',
-      zone6_utility_forbidden: 'rgba(192, 144, 168, 0.32)',
-    };
-
-    for (const zm of this.mapData.microZones) {
-      const b = zm.bounds;
-      ctx.fillStyle = zoneColors[zm.id] ?? '#ddd';
-      ctx.fillRect(b.minX * sx, b.minZ * sz, (b.maxX - b.minX) * sx, (b.maxZ - b.minZ) * sz);
-      ctx.strokeStyle = 'rgba(40,40,40,0.22)';
-      ctx.strokeRect(b.minX * sx, b.minZ * sz, (b.maxX - b.minX) * sx, (b.maxZ - b.minZ) * sz);
+    // Subtle corridor grid
+    ctx.strokeStyle = 'rgba(180,205,220,0.06)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += 27) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 0; y <= H; y += 27) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
     }
 
-    ctx.fillStyle = '#5C646B';
+    // Draw all solid architectural stall blocks
+    ctx.fillStyle = '#333D47';
+    ctx.strokeStyle = '#536270';
+    ctx.lineWidth = 1;
     for (const blk of this.mapData.blocks) {
       const b = blk.bounds;
       ctx.fillRect(b.minX * sx, b.minZ * sz, (b.maxX - b.minX) * sx, (b.maxZ - b.minZ) * sz);
+      ctx.strokeRect(b.minX * sx, b.minZ * sz, (b.maxX - b.minX) * sx, (b.maxZ - b.minZ) * sz);
     }
 
-    // Labels for key rooms
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.fillText('管理處', 9.2 * sx, 22.9 * sz);
-    ctx.fillText('冷氣機房', 14.8 * sx, 22.9 * sz);
+    // All 15 Real Stall & Room Labels mapped directly to actual 3D world coordinates (x, z)
+    const realStallLabels: Array<{ name: string; x: number; z: number; color?: string }> = [
+      { name: '入口大門', x: 31.8, z: 5.0, color: '#9AD4F5' },
+      { name: '海天堂', x: 28.4, z: 3.1 },
+      { name: '新盈菜檔', x: 17.5, z: 6.4 },
+      { name: '明富凍肉', x: 20.6, z: 12.2 },
+      { name: '以琳', x: 18.6, z: 10.6 },
+      { name: '汕頭獅頭鵝', x: 25.4, z: 13.8, color: '#F0C088' },
+      { name: '友誠興', x: 11.4, z: 13.6, color: '#F29BB2' },
+      { name: '同興鮮肉', x: 6.8, z: 12.6, color: '#F29BB2' },
+      { name: '海鮮魚檔', x: 6.4, z: 10.2, color: '#8ED4E8' },
+      { name: '誠信鮮菓', x: 8.6, z: 7.4, color: '#E8D27A' },
+      { name: '德生中西藥行', x: 3.2, z: 5.2 },
+      { name: '洗手間', x: 13.8, z: 19.2, color: '#E8C880' },
+      { name: '管理處', x: 10.6, z: 22.8, color: '#A8E6CF' },
+      { name: '冷氣機房', x: 16.4, z: 22.8, color: '#8BE2C6' },
+      { name: '緊急出口', x: 2.2, z: 21.8, color: '#45E084' },
+    ];
 
-    // Subtle red investigation circle for current story objective (prevents getting lost)
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 10px "Noto Sans TC", sans-serif';
+    for (const s of realStallLabels) {
+      const lx = Math.max(24, Math.min(W - 24, s.x * sx));
+      const ly = Math.max(12, Math.min(H - 12, s.z * sz));
+      ctx.fillStyle = 'rgba(10,14,18,0.72)';
+      const tw = ctx.measureText(s.name).width + 8;
+      ctx.fillRect(lx - tw / 2, ly - 7.5, tw, 15);
+      ctx.fillStyle = s.color ?? '#DCE4EC';
+      ctx.fillText(s.name, lx, ly);
+    }
+
+    // Dashed amber/teal investigation target outline (distinct from player red dot!)
     if (targetHint) {
       const tx = targetHint.x * sx;
       const tz = targetHint.z * sz;
       ctx.save();
-      ctx.strokeStyle = 'rgba(196, 30, 38, 0.85)';
-      ctx.fillStyle = 'rgba(196, 30, 38, 0.14)';
-      ctx.lineWidth = 2.5;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = '#E0A438';
+      ctx.fillStyle = 'rgba(224, 164, 56, 0.14)';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(tx, tz, 22, 0, Math.PI * 2);
+      ctx.arc(tx, tz, 24, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#A6121A';
-      ctx.font = 'bold 10.5px sans-serif';
-      ctx.fillText('調查目標', Math.max(8, tx - 22), Math.max(14, tz - 26));
       ctx.restore();
     }
 
-    // Phase 3 Red Arrow Escape Route on 2D Floorplan
+    // Emergency Exit Green Marker + optional Red Escape Route
     if (redRouteActive) {
-      ctx.strokeStyle = '#E01824';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(224, 24, 36, 0.78)';
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.moveTo(10.5 * sx, 20.4 * sz);
-      ctx.lineTo(2.4 * sx, 20.4 * sz);
+      ctx.moveTo(16.4 * sx, 20.6 * sz);
+      ctx.lineTo(2.4 * sx, 20.6 * sz);
       ctx.lineTo(1.2 * sx, 21.8 * sz);
       ctx.stroke();
     }
 
-    // Emergency Exit Green Marker
-    ctx.fillStyle = '#12A850';
-    ctx.fillRect(4, 21.8 * sz - 10, 18, 20);
-    ctx.fillStyle = '#0D5E2C';
-    ctx.font = 'bold 11px sans-serif';
-    ctx.fillText('緊急出口', 26, 21.8 * sz + 4);
+    // LIVE Player Position: White FOV Directional Wedge + Pulsing Crimson Red Dot!
+    const plX = px * sx;
+    const plZ = pz * sz;
+    // In Three.js PlayerController, forward vector is (-sin(yaw), -cos(yaw))
+    const fwdAngle = Math.atan2(-Math.cos(playerYaw), -Math.sin(playerYaw));
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.beginPath();
+    ctx.moveTo(plX, plZ);
+    ctx.arc(plX, plZ, 26, fwdAngle - 0.44, fwdAngle + 0.44);
+    ctx.closePath();
+    ctx.fill();
 
-    if (betrayed) {
-      // Phase 1+ Map Betrayal: ★ moves inside 冷氣機房 + fine print "佢就喺你身後條巷"
-      ctx.fillStyle = '#D91A24';
-      ctx.font = 'bold 22px sans-serif';
-      ctx.fillText('★', 16.5 * sx - 10, 22.6 * sz + 4);
-      ctx.font = 'bold 12px sans-serif';
-      ctx.fillText('佢就喺你身後條巷', 18.2 * sx, 20.6 * sz);
-    } else {
-      // Normal ★ 閣下在此 at player position
-      ctx.fillStyle = '#D91A24';
-      ctx.font = 'bold 20px sans-serif';
-      ctx.fillText('★', px * sx - 9, pz * sz + 7);
-    }
+    // Pulsing outer red halo
+    const pulse = 8 + Math.sin(elapsedSec * 5.0) * 2.5;
+    ctx.fillStyle = 'rgba(235, 32, 46, 0.32)';
+    ctx.beginPath();
+    ctx.arc(plX, plZ, pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Solid crimson live player dot with crisp white rim
+    ctx.fillStyle = '#FF2233';
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(plX, plZ, 5.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   private openModal(html: string): void {
@@ -729,6 +774,7 @@ export class HUDManager {
   public closeModal(): void {
     if (!this.isModalOpen) return;
     this.isModalOpen = false;
+    this.activeFloorplanState = null;
     this.modalOverlay.classList.add('hidden');
     this.callbacks.onModalStateChange(false);
   }

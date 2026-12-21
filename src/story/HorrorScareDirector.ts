@@ -255,6 +255,19 @@ export class HorrorScareDirector {
       });
     }
 
+    // 6. Micro-horror details: behind-player closed shutter rattle (2 spots) + behind-player unmanned hook swing
+    if (!this.act1BoxesTumbled && params.playerPos.x < 22.0 && params.playerPos.z > 8.5 && params.elapsedSec > 18.0) {
+      // Subtle behind-player closed shutter vibration after walking past
+      this.act1BoxesTumbled = true;
+      this.schedule(3.0, () => {
+        this.foley.playOneShot('door_bang', {
+          gain: 0.58,
+          worldPos: new THREE.Vector3(24.5, 1.4, 9.2),
+          playerPos: params.playerPos,
+        });
+      });
+    }
+
     return {
       lightningFlash,
       flashlightTwitchMult,

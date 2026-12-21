@@ -76,7 +76,7 @@ export class FuseBoxModal {
         if (this.quest.submitFuseBoxCode(code)) {
           this.syncUi('保護蓋已彈開！請逐一啪入 Fuse A / B / C 並下拉紅色主閘！');
         } else {
-          this.syncUi(`密碼「${code}」錯誤！提示：去 Zone 4 友誠興將重盤放上電子磅。`);
+          this.syncUi(`密碼「${code}」錯誤！提示：去「友誠興鮮肉檔」將重盤放上電子磅。`);
         }
       });
 

@@ -146,30 +146,31 @@ export class ExitWallApparition {
 
     this.dirToWall.subVectors(this.wallPosition, playerPos).setY(0).normalize();
     const lookDot = this.dirToWall.x * cameraForward.x + this.dirToWall.z * cameraForward.z;
-    const sweptByFlashlight = flashlightOn && dist < 4.5 && lookDot > 0.58;
-    this.isLookingAtApparition = dist < 5.0 && lookDot > 0.52;
+    const sweptByFlashlight = flashlightOn && dist < 9.5 && lookDot > 0.35;
+    this.isLookingAtApparition = dist < 9.5 && lookDot > 0.45;
 
-    let targetOpacity = 0.22; // Faint damp mold contour once Act 5 unlocked
+    let targetOpacity = 0.34; // Visible damp charcoal silhouette as soon as Act 5 unlocked
     let justSurged = false;
     let shouldTwitchFlashlight = false;
 
-    if (dist < 1.6) {
-      // Dissolves back into a faint damp wall stain right as player reaches EXIT doors
+    if (dist < 1.1) {
+      // Dissolves back into a faint damp wall stain right before pushing the EXIT doors
       this.dissolvedAtDoor = true;
       targetOpacity = 0.14;
-    } else if (!this.dissolvedAtDoor && dist < 4.5 && (sweptByFlashlight || corridorFlickering)) {
-      targetOpacity = 0.88;
-      shouldTwitchFlashlight = sweptByFlashlight;
-      if (!this.hasTriggeredSurge) {
+    } else if (!this.dissolvedAtDoor && dist < 9.5) {
+      // 100% guaranteed high-visibility reveal in EXIT corridor (no dead-center flashlight gate!)
+      targetOpacity = sweptByFlashlight || corridorFlickering ? 0.92 : 0.78;
+      shouldTwitchFlashlight = sweptByFlashlight && dist < 5.5;
+      if (!this.hasTriggeredSurge && dist < 7.5) {
         this.hasTriggeredSurge = true;
         justSurged = true;
       }
     }
 
-    const speed = targetOpacity > this.currentOpacity ? 5.5 : 2.6;
+    const speed = targetOpacity > this.currentOpacity ? 4.8 : 2.6;
     this.currentOpacity = THREE.MathUtils.lerp(this.currentOpacity, targetOpacity, Math.min(1, dt * speed));
     this.material.uniforms.uOpacity.value = this.currentOpacity;
-    this.material.uniforms.uFlashlightHit.value = sweptByFlashlight ? 1.0 : 0.25;
+    this.material.uniforms.uFlashlightHit.value = sweptByFlashlight ? 1.0 : 0.45;
 
     return { justSurged, shouldTwitchFlashlight };
   }

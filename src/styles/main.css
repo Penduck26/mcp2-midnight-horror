@@ -72,30 +72,68 @@ body,
 
 .hud-top-left {
   position: absolute;
-  top: max(12px, var(--safe-top));
-  left: max(14px, var(--safe-left));
+  top: max(10px, var(--safe-top));
+  left: max(10px, var(--safe-left));
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 2px;
-  max-width: 52vw;
+  max-width: 44vw;
+  opacity: 0.78;
   pointer-events: none;
 }
 
 .hud-clock {
   font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
-  font-size: 14px;
-  letter-spacing: 0.16em;
-  color: #dce8f5;
-  text-shadow: 0 1px 8px rgba(8, 100, 240, 0.55);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #cdd8e4;
+  text-shadow: 0 1px 6px rgba(8, 100, 240, 0.4);
 }
 
 .hud-zone {
-  font-size: 11px;
+  font-size: 9.5px;
   color: var(--text-dim);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 42vw;
+}
+
+.hud-notes-btn {
+  margin-top: 2px;
+  pointer-events: auto;
+  background: rgba(8, 12, 18, 0.72);
+  color: #dcd6c6;
+  border: 1px solid rgba(210, 226, 242, 0.16);
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.hud-notes-drawer {
+  margin-top: 4px;
+  pointer-events: auto;
+  background: rgba(6, 10, 14, 0.86);
+  border: 1px solid rgba(210, 226, 242, 0.18);
+  border-radius: 6px;
+  padding: 6px 8px;
+  max-width: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #e4decb;
+}
+
+.hud-notes-drawer.hidden {
+  display: none;
 }
 
 .hud-top-right {

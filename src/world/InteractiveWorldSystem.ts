@@ -504,7 +504,7 @@ export class InteractiveWorldSystem {
     }> = [
       {
         id: 'clue_torn_notice',
-        titleZh: '撕爛停電維修告示（Zone 1 入口）',
+        titleZh: '撕爛停電維修告示（入口海天堂旁）',
         bodyZh: '【管理處通告】本街市將於凌晨 01:30 進行冷氣機房總掣檢修，全部捲閘自動落鎖。切勿獨留場內，如遇異常跳電請即往西南角緊急出口。',
         x: 28.4,
         y: 0.309,
@@ -513,7 +513,7 @@ export class InteractiveWorldSystem {
       },
       {
         id: 'clue_soaked_ledger',
-        titleZh: '濕透街市手寫賬簿（Zone 2 菜檔）',
+        titleZh: '濕透街市手寫賬簿（新盈菜檔）',
         bodyZh: '「廿三號晚收市點數：明富凍肉 14 箱、順發菜心 8 籃……凌晨 01:44 中央三連電視忽然自己著咗，仲播緊影住條走廊嘅閉路電視。」',
         x: 16.35,
         y: 1.009,
@@ -529,7 +529,7 @@ export class InteractiveWorldSystem {
       },
       {
         id: 'clue_roast_receipt',
-        titleZh: '潮興滷味收銀單據（Zone 3 燒味檔）',
+        titleZh: '潮興滷味收銀單據（汕頭獅頭鵝旁）',
         bodyZh: '「2026-12-21 01:44:26 — 斬料單 #0007：總重 0.007 KG。備註：無人落單，但後巷條抽氣扇停咗之後，啲鐵鉤自己開始搖。」',
         x: 25.35,
         y: 1.009,
@@ -537,7 +537,7 @@ export class InteractiveWorldSystem {
       },
       {
         id: 'clue_patrol_log',
-        titleZh: '管理處 01:44 AM 巡更紀錄表（Zone 6）',
+        titleZh: '管理處 01:44 AM 巡更紀錄表',
         bodyZh: '「01:40 檢查洗手間門縫燈未關；01:42 聽到鮮肉檔有斬骨聲，行埋去一個人都冇；01:44 全部出口鎖死，緊急門拍卡機仲著緊紅燈……」',
         x: 10.6,
         y: 0.309,

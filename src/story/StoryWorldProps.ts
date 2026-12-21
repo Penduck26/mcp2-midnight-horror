@@ -101,7 +101,7 @@ export class StoryWorldProps {
     bucketMesh.receiveShadow = true;
     bucketGroup.add(bucketMesh);
     bucketGroup.position.set(16.75, 0, 6.75);
-    addStaticAnchor('story_red_bucket', '翻轉檢查倒扣紅膠桶', new THREE.Vector3(16.75, 0, 6.75), [0.34, 0.30, 0.34], bucketGroup, 2.2);
+    addStaticAnchor('story_red_bucket', '檢查舊紅色膠水桶', new THREE.Vector3(16.75, 0, 6.75), [0.34, 0.30, 0.34], bucketGroup, 2.2);
 
     // 3. Zone 6 管理處 OFFICE Counter Steel Lockbox (`story_office_box`, mass: 0)
     const officeBox = new THREE.Mesh(
@@ -219,10 +219,14 @@ export class StoryWorldProps {
     this.trayAnimElapsed = 0;
   }
 
-  public findNearestProp(playerPos: THREE.Vector3): StoryInteractableProp | null {
+  public findNearestProp(
+    playerPos: THREE.Vector3,
+    completedInteractables?: ReadonlySet<string>
+  ): StoryInteractableProp | null {
     let best: StoryInteractableProp | null = null;
     let bestDist = Infinity;
     for (const p of this.props) {
+      if (completedInteractables?.has(p.id)) continue;
       const d = Math.hypot(playerPos.x - p.pos.x, playerPos.z - p.pos.z);
       if (d <= p.radius && d < bestDist) {
         bestDist = d;

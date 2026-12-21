@@ -218,8 +218,10 @@ export class RealFoleyAudioEngine {
     src.start();
   }
 
+  public static readonly RIGID_BODY_IMPACT_GAIN_MULT = 0.60;
+
   /**
-   * Maps cannon-es rigid-body impact velocity & material kind to authentic MP3 Foley.
+   * Maps cannon-es rigid-body impact velocity & material kind to authentic MP3 Foley (-40% softer floor clutter).
    */
   public playRigidBodyImpact(
     materialKind: FoleyMaterialKind,
@@ -227,11 +229,14 @@ export class RealFoleyAudioEngine {
     worldPos?: THREE.Vector3,
     playerPos?: THREE.Vector3
   ): void {
+    if (impactVelocity < 0.9) return;
     const now = performance.now();
     if (now - this.lastImpactMs < 110) return;
     this.lastImpactMs = now;
 
-    const gain = THREE.MathUtils.clamp((impactVelocity - 0.5) / 5.5, 0.14, 0.92);
+    const gain =
+      THREE.MathUtils.clamp((impactVelocity - 0.7) / 5.5, 0.12, 0.90) *
+      RealFoleyAudioEngine.RIGID_BODY_IMPACT_GAIN_MULT;
     const pick = Math.random() < 0.5 ? 1 : 2;
     let id: FoleySoundId = 'plastic_hit_1';
     if (materialKind === 'plastic') {

@@ -28,6 +28,8 @@ import { EndingOverlay } from '../ui/EndingOverlay';
 import { RealFoleyAudioEngine } from '../audio/RealFoleyAudioEngine';
 import { ExitWallApparition } from '../world/ExitWallApparition';
 import { HorrorScareDirector } from '../story/HorrorScareDirector';
+import { CorridorHauntingDirector } from '../story/CorridorHauntingDirector';
+import { CeilingSparkSystem } from '../world/CeilingSparkSystem';
 
 export interface DebugCameraShot {
   id: string;
@@ -88,6 +90,8 @@ export class GameEngine {
   private readonly foleyAudio: RealFoleyAudioEngine;
   private readonly exitApparition: ExitWallApparition;
   private readonly scareDirector: HorrorScareDirector;
+  private readonly corridorHaunting: CorridorHauntingDirector;
+  private readonly ceilingSparks: CeilingSparkSystem;
 
   private highQuality = true;
   private clock = new THREE.Clock();
@@ -274,6 +278,10 @@ export class GameEngine {
 
     this.exitApparition = new ExitWallApparition();
     this.scene.add(this.exitApparition.mesh);
+    this.corridorHaunting = new CorridorHauntingDirector();
+    this.scene.add(this.corridorHaunting.mesh);
+    this.ceilingSparks = new CeilingSparkSystem();
+    this.scene.add(this.ceilingSparks.mesh);
     this.scareDirector = new HorrorScareDirector({
       quest: this.storyQuest,
       foley: this.foleyAudio,
@@ -316,13 +324,13 @@ export class GameEngine {
         this.noticeModal.open(noticeId);
       }
     });
-    this.hud.setSubtitle(this.storyQuest.getObjectiveTextZh());
   }
 
   private resetStoryRun(): void {
     this.storyQuest.reset();
     this.foleyAudio.reset();
     this.exitApparition.reset();
+    this.corridorHaunting.reset();
     this.scareDirector.reset();
     this.player.resetToSpawn();
     this.player.setSuspended(false);
@@ -344,6 +352,7 @@ export class GameEngine {
     this.world.setHighQualityEffects(this.highQuality);
     this.player.setHighQualityEffects(this.highQuality);
     this.foleyAudio.setHighQuality(this.highQuality);
+    this.ceilingSparks.enabled = this.highQuality;
     return this.highQuality;
   }
 
@@ -354,7 +363,6 @@ export class GameEngine {
       return;
     }
     this.director.onInspectFloorplan();
-    this.hud.setSubtitle(this.storyQuest.getObjectiveTextZh());
     this.audio.playClick();
     this.hud.showFloorplanModal(
       this.player.footPosition.x,
@@ -363,15 +371,19 @@ export class GameEngine {
       this.director.hasExitKeycard || this.storyQuest.mainLeverPulled,
       this.director.redEmergencyActive || this.storyQuest.mainLeverPulled,
       this.discoveredDigits,
-      this.storyQuest.getTargetZoneHint()
+      this.storyQuest.getTargetZoneHint(),
+      this.player.yaw
     );
   }
 
   private handleInteract(): void {
     if (this.hud.isOverlayOpen() || this.storyQuest.isUiLocked()) return;
 
-    // 1. Check Phase A Story Quest Props first (all static mass: 0 anchored)
-    const storyProp = this.storyProps.findNearestProp(this.player.footPosition);
+    // 1. Check Phase A Story Quest Props first (strictly skipping already completed props!)
+    const storyProp = this.storyProps.findNearestProp(
+      this.player.footPosition,
+      this.storyQuest.completedInteractables
+    );
     if (storyProp) {
       this.audio.playClick();
       switch (storyProp.id) {
@@ -383,14 +395,14 @@ export class GameEngine {
             kind: 'red_bucket',
             onActionComplete: () => {
               if (this.storyQuest.acquireItem('office_key')) {
-                this.hud.showToast('獲得【管理處後備銀匙】！前往 Zone 6 管理處。');
+                this.hud.showToast('獲得【管理處後備銀匙】');
               }
             },
           });
           return;
         case 'story_office_box':
           if (!this.storyQuest.inventory.has('office_key')) {
-            this.hud.showToast('鐵盒鎖住咗！去 Zone 2 新盈菜檔側翻轉紅膠桶底搵銀匙。');
+            this.hud.showToast('鐵盒鎖住咗，需要管理處後備鎖匙。');
             return;
           }
           this.storyQuest.acquireItem('fuse_a');
@@ -405,14 +417,14 @@ export class GameEngine {
           this.storyProps.triggerButcherScaleAnimation();
           this.storyQuest.revealScaleCode();
           this.refreshStoryHud();
-          this.hud.showToast('不鏽鋼重盤壓落電子磅，LED 紅字鎖死：1114！');
+          this.hud.showToast('電子磅紅字鎖死：1114');
           return;
         case 'story_foam_box':
           this.storyInspector.open({
             kind: 'foam_box',
             onActionComplete: () => {
               if (this.storyQuest.acquireItem('fuse_b')) {
-                this.hud.showToast('獲得【Fuse B (60A)】！');
+                this.hud.showToast('獲得【Fuse B (60A)】');
               }
             },
             onClose: () => {
@@ -428,7 +440,7 @@ export class GameEngine {
             onActionComplete: () => {
               this.storyQuest.acquireItem('fuse_c');
               this.storyQuest.acquireItem('watch_0144');
-              this.hud.showToast('獲得【Fuse C (60A)】與【01:44 停格手錶】！');
+              this.hud.showToast('獲得【Fuse C (60A)】與【01:44 停格手錶】');
             },
             onClose: () => {
               if (this.storyQuest.inventory.has('fuse_c')) {
@@ -441,7 +453,7 @@ export class GameEngine {
           this.fuseBoxModal.open(() => {
             this.world.setBreakerRestored(true);
             this.procAudio.playBreakerSnap();
-            this.hud.showToast('主閘已拉下！西南角 EXIT 緊急出口解鎖！');
+            this.hud.showToast('主閘已拉下！緊急出口解鎖！');
           });
           return;
         case 'story_exit_doors':
@@ -449,7 +461,7 @@ export class GameEngine {
             this.storyQuest.triggerEscapeEnding();
             this.endingOverlay.open();
           } else {
-            this.hud.showToast('防煙雙門已電子上鎖，需先去 Zone 6 機房總電箱插齊 Fuse A/B/C 並拉下紅掣！');
+            this.hud.showToast('防煙雙門已電子上鎖，需先去冷氣機房總電箱插齊 Fuse A/B/C 並拉下紅掣。');
           }
           return;
       }
@@ -769,6 +781,29 @@ export class GameEngine {
       });
       this.foleyAudio.update(dt, scareOut.heartbeatIntensity);
 
+      const hauntOut = this.corridorHaunting.update({
+        dt,
+        elapsedSec: elapsed,
+        quest: this.storyQuest,
+        playerPos: this.player.footPosition,
+        cameraForward: this.camForwardScratch,
+        electrical: this.world.electricalDirector,
+        foley: this.foleyAudio,
+      });
+      this.ceilingSparks.update(dt, (sparkPos) => {
+        this.foleyAudio.playOneShot('lock_open', {
+          gain: 0.35,
+          worldPos: sparkPos,
+          playerPos: this.player.footPosition,
+        });
+      });
+      this.hud.updateLiveFloorplan(
+        this.player.footPosition.x,
+        this.player.footPosition.z,
+        this.player.yaw,
+        elapsed
+      );
+
       // Apply brief flashlight micro-twitch & Act 4 exterior lightning flash (zero extra PointLights!)
       if (this.player.flashlightOn) {
         this.player.flashlight.intensity = 10.2 * scareOut.flashlightTwitchMult;
@@ -784,11 +819,20 @@ export class GameEngine {
       } else if (this.storyQuest.act !== 'ENDING') {
         (this.scene.background as THREE.Color).set('#04070B');
       }
+      if (hauntOut.vacuumAmbienceMult < 1.0) {
+        this.procAudio.updateStormAmbience(
+          this.world.stormSystem.currentWindStrength * hauntOut.vacuumAmbienceMult,
+          elapsed
+        );
+      }
 
       if (uiLocked) {
         this.hud.updateInteractPrompt(null, null);
       } else {
-        const nearestStory = this.storyProps.findNearestProp(this.player.footPosition);
+        const nearestStory = this.storyProps.findNearestProp(
+          this.player.footPosition,
+          this.storyQuest.completedInteractables
+        );
         this.hud.updateInteractPrompt(
           this.player.activeInteractable,
           nearestStory ? nearestStory.labelZh : null
@@ -847,6 +891,9 @@ export class GameEngine {
       },
       openNotice: (id: NoticeId = 'notice_2_ah_sze_note') => {
         this.noticeModal.open(id);
+      },
+      openFloorplan: () => {
+        this.toggleFloorplan();
       },
       openFuseBox: () => {
         this.storyQuest.acquireItem('fuse_a');
