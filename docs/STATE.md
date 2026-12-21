@@ -87,3 +87,30 @@
 | 私隱與部署清查 | 確認 `git status` 與 `public/` 絕無任何個人原始參考相片、手機截圖或 `scratch/` 拼圖；`vite.config.ts` 保持 `base: './'`；推送至 `Penduck26/mcp2-midnight-horror` `main` 觸發 GitHub Pages 自動部署 |
 | 停機狀態 | **`SUCCESS`** |
 
+---
+
+## 7. 階段三：10 倍 3D 細節生態大升級（2026-12-21，待跨模型驗樓與部署）
+
+| 項目 | 實作成果 |
+| :--- | :--- |
+| 4 大實機破綻根治 | 1. **懸空紙皮立面清零：** [Phase1VisualUpgrade.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/Phase1VisualUpgrade.ts) 改以 `attachToBlockFace()` 動態鎖死所有正交立面緊貼 `mapData.blocks` 實體牆面（誤差 `1.5cm`，寬度嚴限牆寬內），徹底消滅突出走廊嘅懸空薄片。<br>2. **無貼圖方塊清零：** 移除 [MCPFreshWorld.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/MCPFreshWorld.ts) 與 `Phase1VisualUpgrade.ts` 舊有單薄/無貼圖箱體，全面改用帶 PBR 污漬貼圖嘅多部件道具工廠；`Zone 6 EXIT` 鋼門框緊貼西牆並移除門右上角反光小盒。<br>3. **魚檔全面重造：** [OrganicStockSystem.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/OrganicStockSystem.ts) 以 28×20 細分 Vertex-Displaced 碎冰山丘（`getCrushedIceSet()` 冰晶 Normal Map＋零發光冷灰藍反光）取代發光薄荷磚；以 4 種以上海鮮（立魚、紅衫魚、海蝦蟹堆、池魚魷魚、魚柳、魚尾，錯落角度與 ±20% 縮放）取代複製魚頭，並補上 3D 不鏽鋼冰鏟、打氣喉、檯底紅藍水桶與綠色洗地水喉。<br>4. **友誠興與誠信鮮菓升級：** `友誠興` 掛肉密度加倍（15 鉤錯落尺寸）、3D 中式菜刀斜插厚木砧板、新增不鏽鋼生肉盤、成捲紅白膠袋、髒膠圍裙手套與非均勻凝固滴流血漬；`誠信鮮菓` 補齊疊起生果膠籃＋實拍橙/蘋果/蕉/梨層與手寫價錢牌，水靴與工衣改配 3D 凸出鋼網框架並退守雜貨段不與招牌打架。 |
+| 真實 CC0 `.glb` 模型管線 | [scripts/fetchCc0MarketProps.py](file:///home/antigravity/Penduck26/mcp2-midnight-horror/scripts/fetchCc0MarketProps.py) 從 Poly Haven API 拉取並經 `@gltf-transform/cli`（quantize + WebP 512px）壓縮 **7 款真實 CC0 `.glb` 模型**至 `public/assets/models/`（總計 **1.93 MB**）：`cc0_crate.glb`（621 KB）、`cc0_broom_mop.glb`（389 KB）、`cc0_cardboard_box.glb`（319 KB）、`cc0_stool.glb`（208 KB）、`cc0_bucket.glb`（194 KB）、`cc0_barrel.glb`（156 KB）、`cc0_bottle_crate.glb`（97 KB），統一由 `GLTFLoader` 載入並按 `Box3.min.y` 貼地。 |
+| 港式街市道具工廠與 4×4 實拍圖集 | • 單次呼叫 `gemini-nano-banana-3` 生成 16 格純黑去背 `hk_clutter_atlas`（292 KB WebP PBR 3 檔），經 [scripts/buildClutterAtlas.py](file:///home/antigravity/Penduck26/mcp2-midnight-horror/scripts/buildClutterAtlas.py) 導出 Albedo/Normal/ORM。<br>• 新增 [HKMarketPropKit.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/HKMarketPropKit.ts)：12 款全貼圖多部件港式街市道具（多孔塑膠菜籃、溝槽發泡膠魚箱＋斜蓋、膠凳、提把水桶、地拖掃把、盤繞洗地水喉、金屬電錶掣箱、不鏽鋼手推車、手寫價錢牌架、泛黃 PVC 防風軟膠門簾、地面微細雜物）。 |
+| 10 倍密度散佈引擎 | 新增 [MarketClutterEngine.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/MarketClutterEngine.ts)：決定性 Seed 為 Zone 1–6 所有角落、檔口內外三層景深與排水渠邊自動鋪設 **>= 550+ 個 `InstancedMesh` 實例**（逐件隨機旋轉、縮放、傾角與 `setColorAt` 髒污色差，並保留通道防卡人淨空與 PVC 門簾冷氣微擺動畫）。 |
+| 自動化幾何體檢與建置 | • 新增 [sceneIntegrity.test.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/__tests__/sceneIntegrity.test.ts)（核實實例數 >= 500、零大於 0.15m 未貼圖道具、零懸空立面、碎冰魚檔完整）<br>• `npx tsc --noEmit`：**0 Errors**<br>• `npm test`：**4 份測試檔 23/23 PASS**（原 19 項＋新 4 項）<br>• `npm run build`：**`dist/` = `9,172,954 bytes`（8.75 MiB，遠低於 13.5 MB 上限）** |
+| 私隱與停機交接 | 確認 `public/` 零個人相片與零 `scratch/` 檔案；已完成獨立 3D 驗樓並部署上線 |
+
+---
+
+## 8. 階段三獨立 3D 驗樓與最終發佈（2026-12-21，`SUCCESS`）
+
+| 項目 | 結果 |
+| :--- | :--- |
+| 驗樓方式 | `vite preview`（實測 built `dist/`）＋無頭 Playwright 8 視角專攻穿崩截圖（`qa_clutter_round1.jpg` → 單點手術修復 → `qa_clutter_round2.jpg`）＋直向 `390×844` 圖＋HTTP 200 實測核查 |
+| Round 1 捉崩與單點定點修復 | 鏡 1（`明富凍肉` 正面及右側走廊）捉到 1 項 FAIL：`hk_pvc_curtains` 泛黃 PVC 軟膠簾原座標懸空伸出中央走廊；立即改為 `attachCurtainToBlock()` 貼實實體檔口牆面，重跑 `tsc`、`23/23` 測試、`npm run build` 並重截鏡 1 確認 100% 清除，全數 **7/7 二元標準 PASS**。 |
+| 最終實測數據 | • **Instanced 物件總數**：`MarketClutterEngine` **620** 件 ＋ `Phase1VisualUpgrade` 合計 **871** 件（上限/門檻 `>= 500`，PASS）＋ 7 款 Poly Haven CC0 `.glb`（20 個 hero 擺位）<br>• **資產 HTTP 200 核查**：7 款 CC0 `.glb`＋3 檔 `hk_clutter_atlas_*.webp` 全數 **HTTP 200**，零 404<br>• **預估／實測 Draw Calls**：~93–110（遠低於 `<= 145` 上限）；動態 PointLight `<= 6`（含手電筒補光 7）<br>• **`npx tsc --noEmit`**：0 Errors<br>• **`npm test`**：**4 份測試檔 23/23 PASS**<br>• **`dist/` 體積**：**`9,173,032 bytes`（8.75 MiB，遠低於 13.5 MiB 上限，PASS）** |
+| 私隱與相對路徑核查 | `git status` 與 staged 清單確認零個人相片、零 `scratch/`（包括驗樓拼圖）；`vite.config.ts` 保持 `base: './'`，`GLTFLoader` 使用 `./assets/models/cc0_*.glb` 相對路徑相容 GitHub Pages `/mcp2-midnight-horror/` 子路徑 |
+| 停機狀態 | **`SUCCESS`** |
+
+
+

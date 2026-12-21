@@ -21,6 +21,7 @@ import { createVolumetricConeMaterial } from '../shaders/VolumetricConeMaterial'
 import { applyRisingDamp } from '../shaders/RisingDampMaterial';
 import { OrganicStockSystem } from './OrganicStockSystem';
 import { Phase1VisualUpgrade } from './Phase1VisualUpgrade';
+import { MarketClutterEngine } from './MarketClutterEngine';
 
 export interface DynamicLightAnchor {
   id: string;
@@ -42,6 +43,7 @@ export class MCPFreshWorld {
   public readonly interactableMarkers = new Map<string, THREE.Object3D>();
   public readonly organicStock: OrganicStockSystem;
   public readonly phase1Upgrade: Phase1VisualUpgrade;
+  public readonly clutterEngine: MarketClutterEngine;
 
   private readonly rotatingFans: THREE.Object3D[] = [];
   private readonly lightmappedMaterials: THREE.MeshStandardMaterial[] = [];
@@ -92,9 +94,13 @@ export class MCPFreshWorld {
     this.organicStock = new OrganicStockSystem(this.textures, this.mapData);
     this.root.add(this.organicStock.root);
 
-    // 4. Phase 1 Orthographic Photo-PBR Facades, High-Density Ceiling/Props, Viscous Crimson Runoff & Restroom Slit
+    // 4. Phase 1 Wall-Snapped Orthographic Photo-PBR Facades, High-Density Ceiling, Viscous Crimson & Restroom Slit
     this.phase1Upgrade = new Phase1VisualUpgrade(this.mapData, this.textures);
     this.root.add(this.phase1Upgrade.root);
+
+    // 5. Phase 3 10x-Density HK Wet Market Prop Kit + CC0 GLB Scatter Engine (650+ grounded InstancedMesh props)
+    this.clutterEngine = new MarketClutterEngine(this.mapData, this.textures);
+    this.root.add(this.clutterEngine.root);
     this.root.add(this.volumetricGroup);
   }
 
@@ -1527,62 +1533,9 @@ export class MCPFreshWorld {
     this.root.add(ledStrip);
 
     // -----------------------------------------------------------------
-    // ZONE 2, 3, 4: Styrofoam Boxes, Cartons, Caution Cones & Knife-Scored Wood Chopping Blocks
+    // ZONE 2, 3, 4: Caution Cones & Knife-Scored Wood Chopping Blocks
+    // (All styrofoam fish boxes, cartons, and produce crates are now built with full PBR grime textures in HKMarketPropKit + MarketClutterEngine!)
     // -----------------------------------------------------------------
-    const foamGeo = new THREE.BoxGeometry(0.56, 0.34, 0.42);
-    remapUV(foamGeo, posterAtlas.uvMap['foam_box_m2']);
-    const foamMat = new THREE.MeshStandardMaterial({
-      map: posterAtlas.map,
-      roughness: 0.86,
-      metalness: 0.0,
-    });
-    const foamPositions = [
-      { x: 13.9, y: 0.17, z: 11.1, r: 0.1 },
-      { x: 13.92, y: 0.51, z: 11.08, r: 0.05 },
-      { x: 13.89, y: 0.85, z: 11.11, r: -0.06 },
-      { x: 13.91, y: 1.19, z: 11.09, r: 0.12 },
-      { x: 19.3, y: 0.17, z: 10.7, r: -0.2 },
-      { x: 19.32, y: 0.51, z: 10.68, r: -0.1 },
-      { x: 14.1, y: 0.17, z: 7.55, r: 0.3 },
-      { x: 14.12, y: 0.51, z: 7.53, r: 0.22 },
-      { x: 7.3, y: 0.17, z: 10.9, r: 0.08 },
-      { x: 7.3, y: 0.51, z: 10.9, r: -0.04 },
-    ];
-    const foamInst = new THREE.InstancedMesh(foamGeo, foamMat, foamPositions.length);
-    foamPositions.forEach((fp, i) => {
-      dummy.position.set(fp.x, fp.y, fp.z);
-      dummy.rotation.set(0, fp.r, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      foamInst.setMatrixAt(i, dummy.matrix);
-    });
-    foamInst.instanceMatrix.needsUpdate = true;
-    this.root.add(foamInst);
-
-    const cartonGeo = new THREE.BoxGeometry(0.48, 0.24, 0.34);
-    const cartonMat = new THREE.MeshStandardMaterial({
-      map: woodSet.map,
-      color: '#785A3C',
-      roughness: 0.88,
-      metalness: 0.0,
-    });
-    const cartonCoords = [
-      { x: 17.6, z: 11.2, r: 0.4 },
-      { x: 18.4, z: 11.35, r: -0.6 },
-      { x: 15.2, z: 7.5, r: 0.2 },
-      { x: 8.2, z: 4.5, r: 0.15 },
-      { x: 8.4, z: 6.7, r: -0.35 },
-    ];
-    const cartonInst = new THREE.InstancedMesh(cartonGeo, cartonMat, cartonCoords.length);
-    cartonCoords.forEach((cc, i) => {
-      dummy.position.set(cc.x, 0.12, cc.z);
-      dummy.rotation.set(0, cc.r, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      cartonInst.setMatrixAt(i, dummy.matrix);
-    });
-    cartonInst.instanceMatrix.needsUpdate = true;
-    this.root.add(cartonInst);
 
     // Yellow Wet-Floor Caution Cones (小心地滑)
     const coneGeo = new THREE.CylinderGeometry(0.055, 0.21, 0.72, 4);
@@ -1668,9 +1621,15 @@ export class MCPFreshWorld {
     addPropCard('rubber_boots', 0.92, 0.92, new THREE.Vector3(7.14, 1.56, 4.95), Math.PI / 2);
     addPropCard('rubber_boots', 0.88, 0.88, new THREE.Vector3(7.14, 1.48, 6.05), Math.PI / 2);
 
-    // Photorealistic damp market work shirts, faded aprons & hanging pouches on right wire rack
-    addPropCard('hanging_aprons', 0.98, 1.12, new THREE.Vector3(8.66, 1.62, 5.05), -Math.PI / 2);
-    addPropCard('hanging_aprons', 0.92, 1.06, new THREE.Vector3(8.66, 1.58, 6.15), -Math.PI / 2);
+    // Photorealistic damp market work shirts, faded aprons & hanging pouches on sundries wire rack (cleanly separated from 誠信鮮菓 fruit crates!)
+    addPropCard('hanging_aprons', 0.92, 1.06, new THREE.Vector3(7.14, 1.58, 7.15), Math.PI / 2);
+    addPropCard('hanging_aprons', 0.88, 1.02, new THREE.Vector3(8.66, 1.56, 7.35), -Math.PI / 2);
+
+    // 3D Protruding Steel Wire-Mesh Frame Rails holding Zone 5 hanging boots & aprons off the wall
+    for (const wx of [7.11, 8.69]) {
+      addRail(wx, 2.08, 6.15, 2.65, true);
+      addRail(wx, 1.06, 6.15, 2.65, true);
+    }
 
     const merged25dProps = mergeAndDispose(props25dGeos);
     if (merged25dProps) {
@@ -1702,36 +1661,7 @@ export class MCPFreshWorld {
       this.root.add(new THREE.Mesh(mergedBag, bagMat));
     }
 
-    // Market plastic baskets & produce crates
-    const basketGeo = new THREE.BoxGeometry(0.42, 0.20, 0.32);
-    const basketMat = new THREE.MeshStandardMaterial({
-      map: utilAtlas.map,
-      color: '#FFFFFF',
-      roughness: 0.52,
-    });
-    const basketColors = ['#B88B22', '#A83A52', '#246E3A', '#265E9E'];
-    const basketSpecs = [
-      { x: 7.25, y: 0.12, z: 4.8, c: 0 },
-      { x: 7.28, y: 0.32, z: 4.82, c: 1 },
-      { x: 8.5, y: 0.12, z: 6.4, c: 2 },
-      { x: 16.35, y: 1.06, z: 5.1, c: 0 },
-      { x: 16.35, y: 1.06, z: 5.7, c: 0 },
-      { x: 16.35, y: 1.06, z: 6.3, c: 0 },
-      { x: 11.45, y: 1.05, z: 11.6, c: 1 },
-      { x: 25.35, y: 1.06, z: 14.3, c: 3 },
-    ];
-    const basketInst = new THREE.InstancedMesh(basketGeo, basketMat, basketSpecs.length);
-    basketSpecs.forEach((bs, i) => {
-      dummy.position.set(bs.x, bs.y, bs.z);
-      dummy.rotation.set(0, (i % 4) * 0.18, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      basketInst.setMatrixAt(i, dummy.matrix);
-      basketInst.setColorAt(i, colScratch.set(basketColors[bs.c]));
-    });
-    basketInst.instanceMatrix.needsUpdate = true;
-    if (basketInst.instanceColor) basketInst.instanceColor.needsUpdate = true;
-    this.root.add(basketInst);
+    // Legacy untextured basketInst removed — replaced by slotted textured crates in MarketClutterEngine!
 
     // Aluminum Stepladder in Zone 5 (Target Render 07!)
     for (const dx of [-0.21, 0.21]) {
@@ -2071,47 +2001,44 @@ export class MCPFreshWorld {
     slit2.rotation.y = Math.PI;
     this.root.add(slit2);
 
-    // Southwest Emergency Exit: Recessed Heavy Fire-Rated Smoke Door + Steel Frame + Closer + Panic Bar + Tiny Reader LED!
+    // Southwest Emergency Exit: Recessed Heavy Fire-Rated Smoke Door + Flush Steel Frame + Panic Bar + Tiny Reader LED!
     const exitFrameParts: THREE.BufferGeometry[] = [];
     const addExitFrame = (w: number, h: number, d: number, px: number, py: number, pz: number) => {
       const g = new THREE.BoxGeometry(w, h, d);
       exitFrameParts.push(prepareForMerge(g, new THREE.Vector3(px, py, pz)));
       g.dispose();
     };
-    addExitFrame(0.16, 2.34, 0.08, 0.10, 1.17, 21.08); // North steel jamb
-    addExitFrame(0.16, 2.34, 0.08, 0.10, 1.17, 22.52); // South steel jamb
-    addExitFrame(0.16, 0.09, 1.52, 0.10, 2.32, 21.80); // Top steel lintel
-    // Compact Wall Magnetic Keycard Reader Terminal (`0.035 x 0.14 x 0.085m`) — NO GIANT FLOATING GREEN CUBE!
-    addExitFrame(0.038, 0.14, 0.088, 0.16, 1.32, 20.92);
+    addExitFrame(0.10, 2.34, 0.08, 0.05, 1.17, 21.08); // Flush North steel jamb
+    addExitFrame(0.10, 2.34, 0.08, 0.05, 1.17, 22.52); // Flush South steel jamb
+    addExitFrame(0.10, 0.09, 1.52, 0.05, 2.32, 21.80); // Flush Top steel lintel
+    // Compact Wall Magnetic Keycard Reader Terminal (`0.035 x 0.14 x 0.085m`)
+    addExitFrame(0.038, 0.14, 0.088, 0.10, 1.32, 20.92);
     this.root.add(new THREE.Mesh(mergeAndDispose(exitFrameParts)!, darkMetalMat));
 
     const exitDoor = new THREE.Mesh(
-      new THREE.BoxGeometry(0.09, 2.26, 1.36),
+      new THREE.BoxGeometry(0.07, 2.26, 1.36),
       new THREE.MeshStandardMaterial({
         map: steelSet.map,
         normalMap: steelSet.normalMap,
         roughnessMap: steelSet.ormMap,
         color: '#2B3532',
-        roughness: 0.56,
-        metalness: 0.64,
+        roughness: 0.62,
+        metalness: 0.56,
       })
     );
-    exitDoor.position.set(0.07, 1.13, 21.80);
+    exitDoor.position.set(0.04, 1.13, 21.80);
     this.root.add(exitDoor);
 
-    // Brushed 304 Stainless Panic Push-Bar + Hydraulic Door Closer Arm + Electrical Conduit
-    addRail(0.155, 1.04, 21.80, 1.06, true); // Panic push-bar tube
-    const closerBox = new THREE.BoxGeometry(0.06, 0.06, 0.24);
-    railGeos.push(prepareForMerge(closerBox, new THREE.Vector3(0.14, 2.18, 21.38)));
-    closerBox.dispose();
+    // Brushed 304 Stainless Panic Push-Bar + Electrical Conduit (removed reflective top-right blue box artifact)
+    addRail(0.115, 1.04, 21.80, 1.06, true);
     const readerConduit = new THREE.CylinderGeometry(0.009, 0.009, 1.4, 6);
-    railGeos.push(prepareForMerge(readerConduit, new THREE.Vector3(0.15, 2.08, 20.92)));
+    railGeos.push(prepareForMerge(readerConduit, new THREE.Vector3(0.09, 2.08, 20.92)));
     readerConduit.dispose();
 
     // Pinpoint 1.2cm Bi-Color Status LED recessed on Card-Reader Face!
     this.exitReaderLedMat = new THREE.MeshBasicMaterial({ color: '#D92620' });
     const readerLed = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6), this.exitReaderLedMat);
-    readerLed.position.set(0.181, 1.36, 20.92);
+    readerLed.position.set(0.122, 1.36, 20.92);
     this.root.add(readerLed);
 
     const mergedRails = mergeAndDispose(railGeos);
@@ -2416,6 +2343,7 @@ export class MCPFreshWorld {
         vm.uniforms.uTime.value = elapsedSec;
       }
       this.phase1Upgrade.update(elapsedSec);
+      this.clutterEngine.update(elapsedSec);
     }
     this.organicStock.update(dt, elapsedSec, this.redEmergencyMode);
 

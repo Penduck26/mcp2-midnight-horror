@@ -368,6 +368,90 @@ export class TextureFactory {
   }
 
   /**
+   * 20. 1024x1024 4x4 (16-cell) Nano Banana 3 Pure-Black Alpha-Cutout HK Wet Market Organic Clutter Atlas:
+   * Row 0: sea_bream, red_snapper, prawns_crabs, mackerel_squid
+   * Row 1: fruit_oranges_apples, fruit_bananas_pears, veg_choisum, veg_lettuce_scallion
+   * Row 2: sign_38, sign_80, sign_20, bag_roll_redwhite
+   * Row 3: butcher_apron_gloves, red_white_blue_bag, debris_veg_foam, debris_cardboard_cans
+   */
+  public getHkClutterAtlas(): UtilityPropsAtlasResult {
+    return this.cached('hk_clutter_atlas', () => {
+      const set = this.loadPBRSet('hk_clutter_atlas', false);
+      const keys = [
+        'sea_bream', 'red_snapper', 'prawns_crabs', 'mackerel_squid',
+        'fruit_oranges_apples', 'fruit_bananas_pears', 'veg_choisum', 'veg_lettuce_scallion',
+        'sign_38', 'sign_80', 'sign_20', 'bag_roll_redwhite',
+        'butcher_apron_gloves', 'red_white_blue_bag', 'debris_veg_foam', 'debris_cardboard_cans',
+      ];
+      const uvMap: Record<string, UVRect> = {};
+      keys.forEach((k, idx) => {
+        uvMap[k] = gridSlotToUV(idx % 4, Math.floor(idx / 4), 4, 4, 0.008);
+      });
+      return { ...set, uvMap };
+    });
+  }
+
+  /**
+   * Procedural high-frequency crushed ice crystal PBR texture (cold damp grey-blue mottled albedo +
+   * faceted crystal normal map + wet 0.16..0.30 roughness, strictly zero self-illumination).
+   */
+  public getCrushedIceSet(): PBRTextureSet {
+    return this.cached('crushed_ice_pbr', () => {
+      const S = 256;
+      const [aC, aCtx] = makeCanvas(S, S);
+      const [nC, nCtx] = makeCanvas(S, S);
+      const [oC, oCtx] = makeCanvas(S, S);
+
+      aCtx.fillStyle = '#7A8892';
+      aCtx.fillRect(0, 0, S, S);
+      nCtx.fillStyle = 'rgb(128,128,255)';
+      nCtx.fillRect(0, 0, S, S);
+      oCtx.fillStyle = 'rgb(200, 62, 18)';
+      oCtx.fillRect(0, 0, S, S);
+
+      let seed = 1337;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 0xffffffff;
+      };
+      // Draw 900 crystalline crushed-ice facets
+      for (let i = 0; i < 900; i++) {
+        const cx = rand() * S;
+        const cy = rand() * S;
+        const r = 3 + rand() * 9;
+        const shade = Math.floor(110 + rand() * 88);
+        const blueShift = Math.floor(12 + rand() * 24);
+        aCtx.fillStyle = `rgb(${Math.max(70, shade - 12)},${shade},${Math.min(220, shade + blueShift)})`;
+        aCtx.beginPath();
+        aCtx.moveTo(cx, cy - r);
+        aCtx.lineTo(cx + r * 0.85, cy + r * 0.2);
+        aCtx.lineTo(cx - r * 0.3, cy + r * 0.9);
+        aCtx.lineTo(cx - r * 0.9, cy - r * 0.1);
+        aCtx.closePath();
+        aCtx.fill();
+
+        const nx = Math.floor(68 + rand() * 120);
+        const ny = Math.floor(68 + rand() * 120);
+        nCtx.fillStyle = `rgb(${nx},${ny},235)`;
+        nCtx.fillRect(cx - r * 0.5, cy - r * 0.5, r, r);
+
+        const rough = Math.floor(38 + rand() * 38); // 0.15..0.30
+        const ao = Math.floor(155 + rand() * 95);
+        oCtx.fillStyle = `rgb(${ao},${rough},16)`;
+        oCtx.fillRect(cx - r * 0.5, cy - r * 0.5, r, r);
+      }
+
+      const map = finalizeCanvasTexture(aC, true, true);
+      const normalMap = finalizeCanvasTexture(nC, true, false);
+      const ormMap = finalizeCanvasTexture(oC, true, false);
+      map.repeat.set(2.5, 2.0);
+      normalMap.repeat.set(2.5, 2.0);
+      ormMap.repeat.set(2.5, 2.0);
+      return { map, normalMap, ormMap };
+    });
+  }
+
+  /**
    * Soft optical Cree LED flashlight cookie projection texture (warm center hotspot +
    * realistic reflector ring + feathered spill, strictly black outer border).
    */

@@ -1,0 +1,44 @@
+[
+  {
+    "slot": "crate",
+    "assetId": "plastic_crate_01",
+    "file": "cc0_crate.glb",
+    "bytes": 635688
+  },
+  {
+    "slot": "bucket",
+    "assetId": "wooden_bucket_01",
+    "file": "cc0_bucket.glb",
+    "bytes": 198556
+  },
+  {
+    "slot": "cardboard_box",
+    "assetId": "cardboard_box_01",
+    "file": "cc0_cardboard_box.glb",
+    "bytes": 325944
+  },
+  {
+    "slot": "stool",
+    "assetId": "folding_wooden_stool",
+    "file": "cc0_stool.glb",
+    "bytes": 212052
+  },
+  {
+    "slot": "barrel",
+    "assetId": "Barrel_01",
+    "file": "cc0_barrel.glb",
+    "bytes": 159600
+  },
+  {
+    "slot": "broom_mop",
+    "assetId": "plastic_broom",
+    "file": "cc0_broom_mop.glb",
+    "bytes": 397996
+  },
+  {
+    "slot": "bottle_crate",
+    "assetId": "bleach_bottle",
+    "file": "cc0_bottle_crate.glb",
+    "bytes": 98744
+  }
+]

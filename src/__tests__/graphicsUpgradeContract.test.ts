@@ -271,6 +271,18 @@ describe('Deterministic Non-Overlapping UV2 (uv1) GI Lightmap Atlas & Shaders', 
           worn_red_exit_decal: uvSlot,
         },
       }),
+      getHkClutterAtlas: () => ({
+        ...dummyPbr,
+        uvMap: Object.fromEntries(
+          [
+            'sea_bream', 'red_snapper', 'prawns_crabs', 'mackerel_squid',
+            'fruit_oranges_apples', 'fruit_bananas_pears', 'veg_choisum', 'veg_lettuce_scallion',
+            'sign_38', 'sign_80', 'sign_20', 'bag_roll_redwhite',
+            'butcher_apron_gloves', 'red_white_blue_bag', 'debris_veg_foam', 'debris_cardboard_cans',
+          ].map((k) => [k, uvSlot])
+        ),
+      }),
+      getCrushedIceSet: () => dummyPbr,
       getStainlessSteelSet: () => dummyPbr,
       getPerforatedFishSteelSet: () => dummyPbr,
       getPosterAtlas: () => ({

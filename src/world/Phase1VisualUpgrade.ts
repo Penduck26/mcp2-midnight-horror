@@ -22,7 +22,7 @@ export class Phase1VisualUpgrade {
   private readonly slitMeshes: THREE.Mesh[] = [];
 
   constructor(mapData: MCPFreshMapData, textures: TextureFactory) {
-    this.buildOrthographicPhotoFacades(textures);
+    this.buildOrthographicPhotoFacades(mapData, textures);
     this.buildHighDensityCeilingInfrastructure(textures);
     this.buildHighDensityMarketPropsAndDrains(mapData, textures);
     this.buildViscousCrimsonRunoffAndFootprints(textures);
@@ -31,11 +31,9 @@ export class Phase1VisualUpgrade {
 
   /**
    * 1. Front-Orthographic Photo-PBR Architectural Facades (`facade_atlas_a` & `facade_atlas_b`)
-   *    bringing Nano Banana photographic depth onto walls, cold-room doors, wire-mesh boot racks,
-   *    dark closed stall backwalls, 5-panel cooked-food lightboxes, weathered corrugated fascia,
-   *    and fire-rated double doors + fire-hose reels.
+   *    strictly snapped flush to solid walls (zero floating or mid-aisle protruding cardboard planes).
    */
-  private buildOrthographicPhotoFacades(textures: TextureFactory): void {
+  private buildOrthographicPhotoFacades(mapData: MCPFreshMapData, textures: TextureFactory): void {
     const atlasA = textures.getFacadeAtlasA();
     const atlasB = textures.getFacadeAtlasB();
     const lm = textures.getBakedLightmaps();
@@ -77,57 +75,73 @@ export class Phase1VisualUpgrade {
       g.dispose();
     };
 
-    // --- ATLAS A ---
+    // Strict wall-snapped facade helper: attaches flush (0.014m) to an existing solid block face
+    // and clamps width strictly inside the solid wall span (ZERO floating/protruding cardboard planes!).
+    const attachToBlockFace = (
+      arr: THREE.BufferGeometry[],
+      uv: UVRect,
+      blockIdPrefix: string,
+      face: 'north' | 'south' | 'east' | 'west',
+      maxW: number,
+      h: number,
+      centerY: number
+    ) => {
+      const blk = mapData.blocks.find((b) => b.id.startsWith(blockIdPrefix));
+      if (!blk) return;
+      const b = blk.bounds;
+      const spanX = Math.max(0.2, b.maxX - b.minX - 0.08);
+      const spanZ = Math.max(0.2, b.maxZ - b.minZ - 0.08);
+      const cx = (b.minX + b.maxX) * 0.5;
+      const cz = (b.minZ + b.maxZ) * 0.5;
+      const eps = 0.015;
+      if (face === 'south') {
+        pushFacade(arr, uv, Math.min(maxW, spanX), h, new THREE.Vector3(cx, centerY, b.maxZ + eps), 0);
+      } else if (face === 'north') {
+        pushFacade(arr, uv, Math.min(maxW, spanX), h, new THREE.Vector3(cx, centerY, b.minZ - eps), Math.PI);
+      } else if (face === 'east') {
+        pushFacade(arr, uv, Math.min(maxW, spanZ), h, new THREE.Vector3(b.maxX + eps, centerY, cz), Math.PI / 2);
+      } else {
+        pushFacade(arr, uv, Math.min(maxW, spanZ), h, new THREE.Vector3(b.minX - eps, centerY, cz), -Math.PI / 2);
+      }
+    };
+
+    // --- ATLAS A (100% Wall-Snapped, Zero Floating Planes) ---
     // Target 08: Plant Room wall + stained ceramic washbasin + conduits + "PLANT ROOM 機房 STAFF ONLY" steel door
-    pushFacade(geosA, atlasA.uvMap['plant_room_sink_door'], 3.15, 2.65, new THREE.Vector3(12.25, 1.32, 15.26), 0);
-    pushFacade(geosA, atlasA.uvMap['plant_room_sink_door'], 3.10, 2.65, new THREE.Vector3(13.56, 1.32, 17.65), -Math.PI / 2);
+    attachToBlockFace(geosA, atlasA.uvMap['plant_room_sink_door'], 'b_z4_youshinhing', 'south', 3.1, 2.55, 1.30);
+    attachToBlockFace(geosA, atlasA.uvMap['plant_room_sink_door'], 'b_z6_plant', 'west', 3.0, 2.55, 1.30);
 
-    // Target 07: Sundries narrow alley wire-mesh walls packed with hanging dirty black boots & slippers
-    pushFacade(geosA, atlasA.uvMap['wire_mesh_boots'], 3.4, 2.35, new THREE.Vector3(7.05, 1.24, 5.65), Math.PI / 2);
-    pushFacade(geosA, atlasA.uvMap['wire_mesh_boots'], 3.4, 2.35, new THREE.Vector3(8.75, 1.24, 5.65), -Math.PI / 2);
+    // Target 07: Sundries narrow alley wire-mesh walls (strictly flush on left/right sundries stall walls)
+    attachToBlockFace(geosA, atlasA.uvMap['wire_mesh_boots'], 'b_z5_yatfung', 'east', 3.2, 2.30, 1.22);
+    attachToBlockFace(geosA, atlasA.uvMap['wire_mesh_boots'], 'b_z5_fuyuen', 'west', 3.2, 2.30, 1.22);
 
-    // Target 03: 明富凍肉 weathered oak double cold-room freezer doors + rusty latches + subway tiles
-    pushFacade(geosA, atlasA.uvMap['cold_room_doors'], 3.65, 2.25, new THREE.Vector3(16.65, 1.15, 11.45), 0);
-    pushFacade(geosA, atlasA.uvMap['cold_room_doors'], 3.25, 2.25, new THREE.Vector3(19.72, 1.15, 12.15), -Math.PI / 2);
+    // Target 03: 明富凍肉 weathered oak double cold-room freezer doors flush on south wall
+    attachToBlockFace(geosA, atlasA.uvMap['cold_room_doors'], 'b_z2_mingfu', 'south', 3.6, 2.22, 1.14);
 
-    // Target 09 & 10: Heavy matte grey-brown fire-rated double doors with narrow wire-glass slits + fire-hose reel
-    pushFacade(geosA, atlasA.uvMap['fire_doors_hose'], 2.95, 2.55, new THREE.Vector3(13.55, 1.28, 19.35), -Math.PI / 2);
-    pushFacade(geosA, atlasA.uvMap['fire_doors_hose'], 2.75, 2.55, new THREE.Vector3(14.85, 1.28, 21.35), Math.PI);
-    pushFacade(geosA, atlasA.uvMap['fire_doors_hose'], 2.45, 2.55, new THREE.Vector3(0.14, 1.28, 21.75), Math.PI / 2);
+    // Target 09 & 10: Heavy matte grey-brown fire-rated double doors flush on perimeter/plant walls
+    attachToBlockFace(geosA, atlasA.uvMap['fire_doors_hose'], 'b_z6_plant', 'south', 2.6, 2.50, 1.26);
+    pushFacade(geosA, atlasA.uvMap['fire_doors_hose'], 2.40, 2.50, new THREE.Vector3(0.05, 1.26, 21.80), Math.PI / 2);
 
-    // --- ATLAS B ---
-    // Target 02 & Empty Stalls (以琳, 順發, etc.): Deep dark closed stall interior backwalls (foam boxes, crates, hose)
-    const emptyBackwalls: Array<{ w: number; h: number; x: number; z: number; rotY: number }> = [
-      { w: 3.4, h: 2.32, x: 16.6, z: 5.5, rotY: Math.PI / 2 },
-      { w: 3.2, h: 2.32, x: 22.7, z: 6.2, rotY: -Math.PI / 2 },
-      { w: 3.6, h: 2.32, x: 16.4, z: 14.3, rotY: 0 },
-      { w: 3.6, h: 2.32, x: 20.4, z: 14.3, rotY: 0 },
-      { w: 3.2, h: 2.32, x: 25.2, z: 15.8, rotY: -Math.PI / 2 },
-      { w: 3.2, h: 2.32, x: 4.2, z: 6.1, rotY: 0 },
-    ];
-    for (const bw of emptyBackwalls) {
-      pushFacade(geosB, atlasB.uvMap['dark_stall_backwall'], bw.w, bw.h, new THREE.Vector3(bw.x, 1.20, bw.z), bw.rotY);
-    }
+    // --- ATLAS B (100% Wall-Snapped) ---
+    // Target 04: 泰富海南雞 M102 weathered 5-panel cooked-food lightbox flush on east perimeter wall
+    pushFacade(geosB, atlasB.uvMap['cooked_5panel_duct'], 4.20, 1.50, new THREE.Vector3(31.94, 2.56, 13.5), -Math.PI / 2);
 
-    // Target 04: 泰富海南雞 M102 weathered 5-panel cooked-food lightbox (center cold blue-violet) + spiral exhaust duct
-    pushFacade(geosB, atlasB.uvMap['cooked_5panel_duct'], 4.35, 1.55, new THREE.Vector3(31.86, 2.58, 13.5), -Math.PI / 2);
-
-    // Target 03/04/05: Heavily weathered rusted dark brick-red & forest-green corrugated steel market fascia strips
-    const fasciaRuns: Array<{ w: number; x: number; z: number; rotY: number }> = [
-      { w: 5.4, x: 17.5, z: 11.48, rotY: 0 },
-      { w: 5.4, x: 17.5, z: 7.45, rotY: Math.PI },
-      { w: 4.8, x: 25.05, z: 12.8, rotY: -Math.PI / 2 },
-      { w: 4.6, x: 11.68, z: 12.8, rotY: Math.PI / 2 },
-      { w: 4.6, x: 7.08, z: 12.8, rotY: Math.PI / 2 },
-    ];
-    for (const fr of fasciaRuns) {
-      pushFacade(geosB, atlasB.uvMap['weathered_corrugated'], fr.w, 0.56, new THREE.Vector3(fr.x, 3.16, fr.z), fr.rotY);
-    }
+    // Target 03/04/05: Weathered rusted corrugated steel fascia strips flush on stall tops
+    attachToBlockFace(geosB, atlasB.uvMap['weathered_corrugated'], 'b_z2_mingfu', 'south', 4.8, 0.52, 3.12);
+    attachToBlockFace(geosB, atlasB.uvMap['weathered_corrugated'], 'b_z4_youshinhing', 'east', 4.4, 0.52, 3.12);
+    attachToBlockFace(geosB, atlasB.uvMap['weathered_corrugated'], 'b_z4_tonghing', 'east', 4.4, 0.52, 3.12);
 
     const mA = mergeAndDispose(geosA);
-    if (mA) this.root.add(new THREE.Mesh(mA, makeFacadeMat(atlasA, '#B0ACA4')));
+    if (mA) {
+      const meshA = new THREE.Mesh(mA, makeFacadeMat(atlasA, '#B0ACA4'));
+      meshA.userData.isWallSnappedFacade = true;
+      this.root.add(meshA);
+    }
     const mB = mergeAndDispose(geosB);
-    if (mB) this.root.add(new THREE.Mesh(mB, makeFacadeMat(atlasB, '#A8A49C')));
+    if (mB) {
+      const meshB = new THREE.Mesh(mB, makeFacadeMat(atlasB, '#A8A49C'));
+      meshB.userData.isWallSnappedFacade = true;
+      this.root.add(meshB);
+    }
   }
 
   /**
@@ -378,104 +392,9 @@ export class Phase1VisualUpgrade {
     drainInst.instanceMatrix.needsUpdate = true;
     this.root.add(drainInst);
 
-    // B. Sculpted Hollow Ribbed Plastic Produce Crates (Yellow & Blue — Target 02 & 03)
-    const crateParts: THREE.BufferGeometry[] = [];
-    const base = new THREE.BoxGeometry(0.48, 0.025, 0.34);
-    crateParts.push(prepareForMerge(base, new THREE.Vector3(0, 0.012, 0)));
-    base.dispose();
-    // 4 rim walls + corner ribs
-    for (const sz of [-0.16, 0.16]) {
-      const wall = new THREE.BoxGeometry(0.48, 0.24, 0.022);
-      crateParts.push(prepareForMerge(wall, new THREE.Vector3(0, 0.13, sz)));
-      wall.dispose();
-      const lip = new THREE.BoxGeometry(0.50, 0.028, 0.036);
-      crateParts.push(prepareForMerge(lip, new THREE.Vector3(0, 0.255, sz)));
-      lip.dispose();
-    }
-    for (const sx of [-0.23, 0.23]) {
-      const wall = new THREE.BoxGeometry(0.022, 0.24, 0.32);
-      crateParts.push(prepareForMerge(wall, new THREE.Vector3(sx, 0.13, 0)));
-      wall.dispose();
-    }
-    const crateGeo = mergeAndDispose(crateParts)!;
-    const crateMat = new THREE.MeshStandardMaterial({
-      color: '#FFFFFF',
-      roughness: 0.48,
-      metalness: 0.04,
-    });
-    const cratePlacements: Array<{ x: number; y: number; z: number; rotY: number; col: string }> = [
-      // Target 03 right vegetable counter yellow crates
-      { x: 20.6, y: 0.94, z: 11.75, rotY: 0.12, col: '#B58D1E' },
-      { x: 20.0, y: 0.94, z: 11.82, rotY: -0.08, col: '#B58D1E' },
-      { x: 19.3, y: 0.94, z: 11.78, rotY: 0.05, col: '#22568E' },
-      { x: 20.4, y: 0.0, z: 12.15, rotY: 0.22, col: '#B58D1E' },
-      // Target 02 central TCL stacked crates
-      { x: 15.8, y: 0.0, z: 8.6, rotY: 0.18, col: '#22568E' },
-      { x: 15.82, y: 0.26, z: 8.58, rotY: 0.12, col: '#B58D1E' },
-      { x: 20.6, y: 0.0, z: 10.6, rotY: -0.25, col: '#2A6A38' },
-      // Zone 4 butcher & fish corridor crates
-      { x: 6.45, y: 0.0, z: 12.4, rotY: 0.08, col: '#22568E' },
-      { x: 6.48, y: 0.26, z: 12.38, rotY: 0.02, col: '#B58D1E' },
-      { x: 12.8, y: 0.0, z: 14.5, rotY: -0.14, col: '#22568E' },
-      // Zone 3 roast alley crates
-      { x: 26.2, y: 0.0, z: 14.6, rotY: 0.35, col: '#B58D1E' },
-      { x: 26.22, y: 0.26, z: 14.62, rotY: 0.28, col: '#2A6A38' },
-      // Zone 6 escape corridor empty crates
-      { x: 9.2, y: 0.0, z: 19.65, rotY: 0.16, col: '#22568E' },
-      { x: 4.8, y: 0.0, z: 19.72, rotY: -0.22, col: '#B58D1E' },
-    ];
-    const crateInst = new THREE.InstancedMesh(crateGeo, crateMat, cratePlacements.length);
-    const tmpCol = new THREE.Color();
-    cratePlacements.forEach((c, i) => {
-      dummy.position.set(c.x, c.y, c.z);
-      dummy.rotation.set(0, c.rotY, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      crateInst.setMatrixAt(i, dummy.matrix);
-      tmpCol.set(c.col);
-      crateInst.setColorAt(i, tmpCol);
-    });
-    crateInst.instanceMatrix.needsUpdate = true;
-    if (crateInst.instanceColor) crateInst.instanceColor.needsUpdate = true;
-    this.root.add(crateInst);
+    // B/C: Produce crates & styrofoam fish boxes are now built with full PBR grime textures in HKMarketPropKit + MarketClutterEngine (zero untextured boxes!).
 
-    // C. Dirty Stacked White Styrofoam Market Boxes with Lipped Lids (Target 02 & 06)
-    const foamParts: THREE.BufferGeometry[] = [];
-    const fBody = new THREE.BoxGeometry(0.56, 0.30, 0.40);
-    foamParts.push(prepareForMerge(fBody, new THREE.Vector3(0, 0.15, 0)));
-    fBody.dispose();
-    const fLid = new THREE.BoxGeometry(0.59, 0.045, 0.43);
-    foamParts.push(prepareForMerge(fLid, new THREE.Vector3(0, 0.31, 0)));
-    fLid.dispose();
-    const foamGeo = mergeAndDispose(foamParts)!;
-    const foamMat = applyRisingDamp(
-      new THREE.MeshStandardMaterial({
-        color: '#BEB8AC',
-        roughness: 0.88,
-        metalness: 0.0,
-      }),
-      { height: 0.55, darkenAmount: 0.42, grimeStrength: 0.25 }
-    );
-    const foamStacks: Array<[number, number, number, number]> = [
-      [16.2, 0.0, 10.6, 0.06], [16.22, 0.33, 10.58, 0.14], [16.2, 0.66, 10.61, 0.02],
-      [21.2, 0.0, 8.2, -0.12], [21.18, 0.33, 8.22, -0.05],
-      [6.35, 0.0, 10.4, 0.10], [6.36, 0.33, 10.38, 0.04],
-      [5.85, 0.0, 13.8, -0.18], [5.84, 0.33, 13.82, -0.10],
-      [24.4, 0.0, 10.4, 0.08], [24.42, 0.33, 10.42, 0.15],
-      [28.6, 0.0, 8.6, -0.08], [28.62, 0.33, 8.58, -0.02],
-    ];
-    const foamInst = new THREE.InstancedMesh(foamGeo, foamMat, foamStacks.length);
-    foamStacks.forEach(([x, y, z, ry], i) => {
-      dummy.position.set(x, y, z);
-      dummy.rotation.set(0, ry, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      foamInst.setMatrixAt(i, dummy.matrix);
-    });
-    foamInst.instanceMatrix.needsUpdate = true;
-    this.root.add(foamInst);
-
-    // D. Target 10: 3D Red Wall-Mounted Fire-Hose Reel Cabinets & Vertical Standpipes
+    // D. Target 10: 3D Red Wall-Mounted Fire-Hose Reel Cabinets & Vertical Standpipes (textured PBR metal)
     const hoseParts: THREE.BufferGeometry[] = [];
     const cab = new THREE.BoxGeometry(0.18, 0.68, 0.62);
     hoseParts.push(prepareForMerge(cab, new THREE.Vector3(0, 0, 0)));
@@ -489,9 +408,12 @@ export class Phase1VisualUpgrade {
     standpipe.dispose();
     const hoseGeo = mergeAndDispose(hoseParts)!;
     const hoseMat = new THREE.MeshStandardMaterial({
-      color: '#6E1216',
-      roughness: 0.42,
-      metalness: 0.35,
+      map: steelSet.map,
+      normalMap: steelSet.normalMap,
+      roughnessMap: steelSet.ormMap,
+      color: '#7A161A',
+      roughness: 0.44,
+      metalness: 0.45,
     });
     const hoseInst = new THREE.InstancedMesh(hoseGeo, hoseMat, 3);
     const hoseLocs: Array<[number, number, number, number]> = [
@@ -514,7 +436,7 @@ export class Phase1VisualUpgrade {
    * 4. Viscous Dark-Crimson Blood-Water / Roast-Oil Runoff & Wet Bootprint Trail
    *    (`viscous_crimson_1k`, #2E0303-#520606, glossy clearcoat roughness 0.04-0.08):
    *    - Chopping block coagulated crimson pools
-   *    - Vertical counter-lip hanging crimson drips
+   *    - Irregular non-repeating organic counter-lip hanging crimson drips
    *    - Branching drain seepage creeping into corridor puddles
    *    - Intermittent damp dark-crimson rubber-boot footprints & smear trail leading toward Plant Room / Exit
    */
@@ -531,9 +453,25 @@ export class Phase1VisualUpgrade {
       g.dispose();
     };
 
-    const addVerticalDrip = (w: number, h: number, x: number, y: number, z: number, rotY: number) => {
+    const addVerticalDrip = (
+      w: number,
+      h: number,
+      x: number,
+      y: number,
+      z: number,
+      rotY: number,
+      uSub0 = 0.0,
+      uSub1 = 1.0
+    ) => {
       const g = new THREE.PlaneGeometry(w, h);
-      remapUV(g, atlas.uvMap['crimson_lip_drip']);
+      const base = atlas.uvMap['crimson_lip_drip'];
+      const du = base.u1 - base.u0;
+      remapUV(g, {
+        u0: base.u0 + du * uSub0,
+        v0: base.v0,
+        u1: base.u0 + du * uSub1,
+        v1: base.v1,
+      });
       geos.push(prepareForMerge(g, new THREE.Vector3(x, y, z), rotY));
       g.dispose();
     };
@@ -544,11 +482,12 @@ export class Phase1VisualUpgrade {
     addFlatDecal('crimson_pool', 0.78, 0.72, 11.88, 0.006, 12.15, 0.18);
     addFlatDecal('crimson_pool', 0.85, 0.78, 11.96, 0.006, 13.45, 1.12);
 
-    // 2. Vertical hanging crimson streaks dripping down stainless butcher & fish counter front lips
-    addVerticalDrip(1.35, 0.56, 11.66, 0.68, 12.15, Math.PI / 2);
-    addVerticalDrip(1.45, 0.52, 11.66, 0.68, 13.55, Math.PI / 2);
-    addVerticalDrip(1.25, 0.50, 7.06, 0.68, 12.95, Math.PI / 2);
-    addVerticalDrip(1.15, 0.44, 6.25, 0.68, 10.62, 0);
+    // 2. Irregular organic coagulated drips along butcher & fish counter lips (non-repeating UV slices & staggered heights)
+    addVerticalDrip(0.68, 0.42, 11.66, 0.74, 11.92, Math.PI / 2, 0.05, 0.55);
+    addVerticalDrip(0.92, 0.60, 11.66, 0.66, 13.38, Math.PI / 2, 0.35, 0.96);
+    addVerticalDrip(0.52, 0.34, 11.66, 0.79, 14.12, Math.PI / 2, 0.18, 0.62);
+    addVerticalDrip(0.84, 0.48, 7.06, 0.71, 12.68, Math.PI / 2, 0.22, 0.85);
+    addVerticalDrip(0.76, 0.38, 6.18, 0.72, 10.62, 0, 0.40, 0.92);
 
     // 3. Branching blood-water drain seepage creeping from butcher & fish grates into aisle puddles
     addFlatDecal('crimson_drain_runoff', 1.65, 1.35, 12.18, 0.0055, 12.65, 0.08);

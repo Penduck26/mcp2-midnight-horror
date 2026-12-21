@@ -92,6 +92,8 @@ export class OrganicStockSystem {
   constructor(textures: TextureFactory, mapData: MCPFreshMapData) {
     const stockAtlas = textures.getOrganicStockAtlas();
     const decalAtlas = textures.getButcherDecalAtlas();
+    const clutterAtlas = textures.getHkClutterAtlas();
+    const crushedIceSet = textures.getCrushedIceSet();
     const steelSet = textures.getStainlessSteelSet();
     const perfFishSet = textures.getPerforatedFishSteelSet();
     const posterAtlas = textures.getPosterAtlas();
@@ -185,6 +187,8 @@ normal = normalize(mix(normal, normal * vec3(uSpecularBoost, uSpecularBoost, 1.0
     this.buildHardwareOrganicAndDecals(
       stockAtlas.uvMap,
       decalAtlas.uvMap,
+      clutterAtlas,
+      crushedIceSet,
       steelSet,
       perfFishSet,
       posterAtlas,
@@ -195,6 +199,8 @@ normal = normalize(mix(normal, normal * vec3(uSpecularBoost, uSpecularBoost, 1.0
   private buildHardwareOrganicAndDecals(
     stockUV: Record<string, UVRect>,
     decalUV: Record<string, UVRect>,
+    clutterAtlas: ReturnType<TextureFactory['getHkClutterAtlas']>,
+    crushedIceSet: ReturnType<TextureFactory['getCrushedIceSet']>,
     steelSet: ReturnType<TextureFactory['getStainlessSteelSet']>,
     perfFishSet: ReturnType<TextureFactory['getPerforatedFishSteelSet']>,
     posterAtlas: ReturnType<TextureFactory['getPosterAtlas']>,
@@ -205,6 +211,7 @@ normal = normalize(mix(normal, normal * vec3(uSpecularBoost, uSpecularBoost, 1.0
     const iceTrayGeos: THREE.BufferGeometry[] = [];
     const woodHandleGeos: THREE.BufferGeometry[] = [];
     const organicGeos: THREE.BufferGeometry[] = [];
+    const clutterCutoutGeos: THREE.BufferGeometry[] = [];
     const decalGeos: THREE.BufferGeometry[] = [];
     const priceStakeGeos: THREE.BufferGeometry[] = [];
 
@@ -248,19 +255,17 @@ normal = normalize(mix(normal, normal * vec3(uSpecularBoost, uSpecularBoost, 1.0
     //    cleaver on stained wood chopping block, counter pork cut, and damp crimson drain decals!
     // =========================================================================
     const butcherRacks = [
-      // 友誠興 east-facing open butcher counter (x = 11.25..11.55, z = 11.2..14.5)
-      { xRail: 11.36, zStart: 11.35, zEnd: 14.35, faceYaw: Math.PI / 2, count: 9 },
-      // 同興鮮肉 east-facing open butcher counter (x = 6.76, z = 11.9..14.5)
-      { xRail: 6.78, zStart: 12.05, zEnd: 14.45, faceYaw: Math.PI / 2, count: 7 },
+      // 友誠興 east-facing open butcher counter (doubled staggered density!)
+      { xRail: 11.36, zStart: 11.30, zEnd: 14.42, faceYaw: Math.PI / 2, count: 15 },
+      // 同興鮮肉 east-facing open butcher counter
+      { xRail: 6.78, zStart: 12.00, zEnd: 14.48, faceYaw: Math.PI / 2, count: 11 },
     ];
 
     for (const rack of butcherRacks) {
       const railLen = rack.zEnd - rack.zStart + 0.35;
       const zMid = (rack.zStart + rack.zEnd) * 0.5;
-      // Upper & lower horizontal stainless hanging rails + vertical support stanchions
       addSteelPart(new THREE.CylinderGeometry(0.016, 0.016, railLen, 8), new THREE.Vector3(rack.xRail, 2.12, zMid), 0, Math.PI / 2);
       addSteelPart(new THREE.CylinderGeometry(0.014, 0.014, railLen, 8), new THREE.Vector3(rack.xRail, 1.78, zMid), 0, Math.PI / 2);
-      // Low front apron rail under counter lip (Ref-Meat-01)
       addSteelPart(new THREE.CylinderGeometry(0.012, 0.012, railLen * 0.72, 8), new THREE.Vector3(rack.xRail + 0.24, 0.88, zMid), 0, Math.PI / 2);
 
       for (const sz of [rack.zStart - 0.1, rack.zEnd + 0.1]) {
@@ -269,47 +274,45 @@ normal = normalize(mix(normal, normal * vec3(uSpecularBoost, uSpecularBoost, 1.0
 
       const step = (rack.zEnd - rack.zStart) / Math.max(1, rack.count - 1);
       for (let i = 0; i < rack.count; i++) {
-        const hz = rack.zStart + i * step;
+        const hz = rack.zStart + i * step + ((i % 2) * 0.025 - 0.012);
+        const sVar = 0.88 + ((i * 37) % 10) * 0.026;
         addSHook(rack.xRail, 2.12, hz, rack.faceYaw);
 
         // Leave 2 empty hooks interspersed for uncanny after-hours midnight realism
-        if (i === 2 || i === 6) continue;
+        if (i === 3 || i === 10) continue;
 
         const mod = i % 3;
         if (mod === 0) {
-          // Raw pork spare-rib slab
           organicGeos.push(
             ...createVolumetricHangingCutout(
-              0.27,
-              0.44,
+              0.26 * sVar,
+              0.44 * sVar,
               stockUV['raw_pork_ribs'],
               new THREE.Vector3(rack.xRail, 2.05, hz),
-              rack.faceYaw + (i % 2) * 0.22,
+              rack.faceYaw + ((i % 3) - 1) * 0.22,
               true
             )
           );
         } else if (mod === 1) {
-          // Five-layer marbled raw pork belly strip
           organicGeos.push(
             ...createVolumetricHangingCutout(
-              0.19,
-              0.48,
+              0.20 * sVar,
+              0.47 * sVar,
               stockUV['raw_pork_belly'],
-              new THREE.Vector3(rack.xRail, 2.05, hz),
-              rack.faceYaw - 0.15,
+              new THREE.Vector3(rack.xRail, 2.04, hz),
+              rack.faceYaw - 0.16 + (i % 2) * 0.24,
               true
             )
           );
         } else {
-          // Lower rail glossy dark-maroon pig liver / offal cluster
           addSHook(rack.xRail, 1.78, hz, rack.faceYaw);
           organicGeos.push(
             ...createVolumetricHangingCutout(
-              0.23,
-              0.36,
+              0.23 * sVar,
+              0.36 * sVar,
               stockUV['pig_liver_offal'],
               new THREE.Vector3(rack.xRail, 1.71, hz),
-              rack.faceYaw + 0.3,
+              rack.faceYaw + 0.28 - (i % 2) * 0.35,
               true
             )
           );
@@ -317,24 +320,32 @@ normal = normalize(mix(normal, normal * vec3(uSpecularBoost, uSpecularBoost, 1.0
       }
     }
 
-    // True 3D Wide-Blade Chinese Stainless Butcher Cleaver resting flat atop 友誠興 Chopping Block (11.42, 1.185, 13.45)!
-    const cleaverPos = new THREE.Vector3(11.42, 1.192, 13.45);
-    addSteelPart(new THREE.BoxGeometry(0.21, 0.004, 0.095), cleaverPos, 0.38);
-    // Cleaver spine thickening + hole near top front corner
-    addSteelPart(new THREE.BoxGeometry(0.21, 0.007, 0.012), new THREE.Vector3(11.40, 1.194, 13.41), 0.38);
-    const handleG = new THREE.CylinderGeometry(0.016, 0.019, 0.125, 8);
-    handleG.rotateZ(Math.PI / 2);
-    woodHandleGeos.push(prepareForMerge(handleG, new THREE.Vector3(11.27, 1.202, 13.51), 0.38));
+    // True 3D Wide-Blade Chinese Butcher Cleaver embedded upright at a dramatic 24-deg chop into 友誠興 Chopping Block!
+    addSteelPart(new THREE.BoxGeometry(0.21, 0.105, 0.006), new THREE.Vector3(11.42, 1.225, 13.45), 0.38, 0, -0.42);
+    const handleG = new THREE.CylinderGeometry(0.016, 0.019, 0.135, 8);
+    handleG.rotateZ(Math.PI / 2 - 0.42);
+    woodHandleGeos.push(prepareForMerge(handleG, new THREE.Vector3(11.29, 1.275, 13.50), 0.38));
     handleG.dispose();
 
     // Second cleaver resting on 同興鮮肉 chopping block
-    addSteelPart(new THREE.BoxGeometry(0.20, 0.004, 0.092), new THREE.Vector3(6.82, 1.192, 12.42), -0.45);
+    addSteelPart(new THREE.BoxGeometry(0.20, 0.005, 0.092), new THREE.Vector3(6.82, 1.192, 12.42), -0.45);
 
-    // Table-resting thick raw pork shoulder chunk beside chopping block (Ref-Meat-01)
+    // Stainless steel raw-meat trays + table-resting thick raw pork shoulder chunk
+    for (const tz of [11.82, 12.24, 14.08]) {
+      addSteelPart(new THREE.BoxGeometry(0.36, 0.032, 0.48), new THREE.Vector3(11.44, 1.03, tz), 0.04);
+    }
     const chunkCard = createCamberedCutoutCard(0.28, 0.22, stockUV['pork_shoulder_chunk'], 0.055, false);
     chunkCard.rotateX(-Math.PI * 0.38);
     organicGeos.push(prepareForMerge(chunkCard, new THREE.Vector3(11.46, 1.08, 12.18), Math.PI / 2));
     chunkCard.dispose();
+
+    // Hanging roll of red-and-white striped HK plastic bags + damp stained rubber butcher apron & yellow gloves!
+    const bagRollCard = createCamberedCutoutCard(0.24, 0.36, clutterAtlas.uvMap['bag_roll_redwhite'], 0.03, true);
+    clutterCutoutGeos.push(prepareForMerge(bagRollCard, new THREE.Vector3(11.48, 2.08, 11.42), Math.PI / 2 + 0.15));
+    bagRollCard.dispose();
+    const apronCard = createCamberedCutoutCard(0.46, 0.78, clutterAtlas.uvMap['butcher_apron_gloves'], 0.035, true);
+    clutterCutoutGeos.push(prepareForMerge(apronCard, new THREE.Vector3(11.34, 1.88, 14.52), Math.PI / 2 - 0.12));
+    apronCard.dispose();
 
     // Desaturated dark-crimson / rust damp residue decals on chopping blocks, steel counter lips & floor drains!
     addDecal('crimson_wood_stain', 0.48, 0.48, new THREE.Vector3(11.42, 1.186, 13.45), 0.5);
@@ -458,13 +469,13 @@ normal = normalize(mix(normal, normal * vec3(uSpecularBoost, uSpecularBoost, 1.0
     perfFishGeos.push(prepareForMerge(fishTableGeo, new THREE.Vector3(4.65, 1.01, 10.96)));
     fishTableGeo.dispose();
 
-    // 6 Severed silver-scaled fish tails lined up neatly with caudal fins overhanging north counter lip!
-    for (let i = 0; i < 6; i++) {
-      const fx = 4.06 + i * 0.22;
-      const tailCard = createCamberedCutoutCard(0.18, 0.34, stockUV['severed_fish_tail'], 0.032, false);
-      // Tilt mostly flat along sloped steel counter with fin drooping slightly over the front edge!
+    // 4 Staggered severed fish tails along front lip (varied scale & angle, not identical clones)
+    for (let i = 0; i < 4; i++) {
+      const fx = 4.10 + i * 0.30 + ((i % 2) * 0.04 - 0.02);
+      const sc = 0.88 + (i % 3) * 0.11;
+      const tailCard = createCamberedCutoutCard(0.18 * sc, 0.33 * sc, stockUV['severed_fish_tail'], 0.032, false);
       tailCard.rotateX(-Math.PI * 0.41);
-      organicGeos.push(prepareForMerge(tailCard, new THREE.Vector3(fx, 1.035, 10.66), Math.PI));
+      organicGeos.push(prepareForMerge(tailCard, new THREE.Vector3(fx, 1.035, 10.66), Math.PI + (i - 1.5) * 0.16));
       tailCard.dispose();
     }
 
@@ -480,43 +491,62 @@ normal = normalize(mix(normal, normal * vec3(uSpecularBoost, uSpecularBoost, 1.0
 
       const fCard = createCamberedCutoutCard(0.28, 0.19, stockUV[key], 0.028, false);
       fCard.rotateX(-Math.PI * 0.45);
-      organicGeos.push(prepareForMerge(fCard, new THREE.Vector3(dx, 1.074, dz), Math.PI));
+      organicGeos.push(prepareForMerge(fCard, new THREE.Vector3(dx, 1.074, dz), Math.PI + dx * 0.2));
       fCard.dispose();
     }
 
-    // White styrofoam crushed-ice tray (x = 5.55..6.55, z = 10.95) + 6 upward-staring bighead carp heads!
-    const trayBase = new THREE.BoxGeometry(0.96, 0.09, 0.68);
-    iceTrayGeos.push(prepareForMerge(trayBase, new THREE.Vector3(6.02, 1.02, 10.95)));
-    trayBase.dispose();
+    // Stainless rimmed crushed-ice basin (replaces glowing mint plastic box!)
+    addSteelPart(new THREE.BoxGeometry(1.12, 0.08, 0.035), new THREE.Vector3(6.02, 1.02, 10.58));
+    addSteelPart(new THREE.BoxGeometry(1.12, 0.08, 0.035), new THREE.Vector3(6.02, 1.02, 11.30));
+    addSteelPart(new THREE.BoxGeometry(0.035, 0.08, 0.74), new THREE.Vector3(5.48, 1.02, 10.94));
+    addSteelPart(new THREE.BoxGeometry(0.035, 0.08, 0.74), new THREE.Vector3(6.56, 1.02, 10.94));
 
-    // Faceted crushed-ice bed inside styrofoam tray
-    const iceBed = new THREE.PlaneGeometry(0.88, 0.60, 8, 6);
-    iceBed.rotateX(-Math.PI / 2);
-    const icePos = iceBed.getAttribute('position');
-    for (let i = 0; i < icePos.count; i++) {
-      const jitter = ((i * 73) % 11) * 0.0022;
-      icePos.setY(i, icePos.getY(i) + jitter);
+    // High-subdivision (28x20) vertex-displaced mounded crushed-ice hill (ZERO glow, faceted crystal normal map!)
+    const iceHill = new THREE.PlaneGeometry(1.04, 0.68, 28, 20);
+    iceHill.rotateX(-Math.PI / 2);
+    const iPos = iceHill.getAttribute('position');
+    for (let i = 0; i < iPos.count; i++) {
+      const lx = iPos.getX(i);
+      const lz = iPos.getZ(i);
+      const nx = lx / 0.52;
+      const nz = lz / 0.34;
+      const dome = Math.max(0, 1.0 - (nx * nx * 0.65 + nz * nz * 0.72));
+      const grain =
+        Math.sin(lx * 24.0 + lz * 19.0) * 0.012 +
+        Math.cos(lx * 41.0 - lz * 33.0) * 0.008 +
+        Math.sin((lx + lz) * 58.0) * 0.004;
+      iPos.setY(i, 0.01 + dome * 0.13 + grain);
     }
-    iceBed.computeVertexNormals();
-    iceTrayGeos.push(prepareForMerge(iceBed, new THREE.Vector3(6.02, 1.072, 10.95)));
-    iceBed.dispose();
+    iceHill.computeVertexNormals();
+    iceTrayGeos.push(prepareForMerge(iceHill, new THREE.Vector3(6.02, 1.01, 10.94)));
+    iceHill.dispose();
 
-    // 2 rows x 3 cols of upward-staring severed dark-olive bighead carp heads on crushed ice!
-    for (let r = 0; r < 2; r++) {
-      for (let c = 0; c < 3; c++) {
-        const hx = 5.72 + c * 0.29;
-        const hz = 10.76 + r * 0.26;
-        const headCard = createCamberedCutoutCard(0.22, 0.24, stockUV['staring_fish_head'], 0.045, false);
-        // Pitched 42 deg upward toward north aisle so wet eyes catch the player's flashlight!
-        headCard.rotateX(-Math.PI * 0.26);
-        organicGeos.push(
-          prepareForMerge(headCard, new THREE.Vector3(hx, 1.115 + r * 0.02, hz), Math.PI + (c - 1) * 0.14)
-        );
-        headCard.dispose();
-      }
+    // 4+ Diverse Seafood Species nestled into the crushed-ice mound (staggered angles & +/-20% scales — ZERO clone heads!)
+    const seafoodItems: Array<{ key: string; x: number; y: number; z: number; w: number; h: number; ry: number; rx: number }> = [
+      { key: 'sea_bream', x: 5.66, y: 1.13, z: 10.82, w: 0.34, h: 0.24, ry: Math.PI + 0.25, rx: -Math.PI * 0.38 },
+      { key: 'red_snapper', x: 5.96, y: 1.15, z: 10.78, w: 0.32, h: 0.23, ry: Math.PI - 0.32, rx: -Math.PI * 0.35 },
+      { key: 'prawns_crabs', x: 6.32, y: 1.13, z: 10.86, w: 0.36, h: 0.30, ry: Math.PI + 0.12, rx: -Math.PI * 0.42 },
+      { key: 'mackerel_squid', x: 5.78, y: 1.14, z: 11.12, w: 0.36, h: 0.26, ry: Math.PI - 0.18, rx: -Math.PI * 0.34 },
+      { key: 'sea_bream', x: 6.18, y: 1.12, z: 11.14, w: 0.29, h: 0.21, ry: Math.PI + 0.58, rx: -Math.PI * 0.40 },
+      { key: 'red_snapper', x: 6.42, y: 1.10, z: 11.08, w: 0.26, h: 0.19, ry: Math.PI - 0.48, rx: -Math.PI * 0.36 },
+    ];
+    for (const sf of seafoodItems) {
+      const uv = clutterAtlas.uvMap[sf.key];
+      if (!uv) continue;
+      const card = createCamberedCutoutCard(sf.w, sf.h, uv, 0.036, false);
+      card.rotateX(sf.rx);
+      clutterCutoutGeos.push(prepareForMerge(card, new THREE.Vector3(sf.x, sf.y, sf.z), sf.ry));
+      card.dispose();
     }
 
-    // Handwritten stained styrofoam red price stakes (`靚魚頭 $80 元/個`) standing behind fish heads!
+    // 3D Stainless Ice Scoop + overhead flexible aerator air-pump tubes
+    addSteelPart(new THREE.CylinderGeometry(0.042, 0.034, 0.14, 10, 1, true, 0, Math.PI * 1.3), new THREE.Vector3(6.44, 1.14, 10.72), 0.6, 0.55, 0.2);
+    addSteelPart(new THREE.CylinderGeometry(0.011, 0.011, 0.12, 7), new THREE.Vector3(6.50, 1.21, 10.70), 0.6, 0.55, 0.2);
+    for (const ax of [5.56, 6.48]) {
+      addSteelPart(new THREE.CylinderGeometry(0.005, 0.005, 1.45, 5), new THREE.Vector3(ax, 1.78, 11.22), 0, 0.06, 0);
+    }
+
+    // Handwritten stained styrofoam red price stakes standing behind fish mound
     for (const sx of [5.75, 6.26]) {
       const card = new THREE.BoxGeometry(0.22, 0.28, 0.018);
       remapUV(card, posterAtlas.uvMap['fish_foam_price_card']);
@@ -571,8 +601,12 @@ normal = normalize(mix(normal, normal * vec3(uSpecularBoost, uSpecularBoost, 1.0
         new THREE.Mesh(
           mergedIce,
           new THREE.MeshStandardMaterial({
-            color: '#DCE6EC',
-            roughness: 0.22,
+            map: crushedIceSet.map,
+            normalMap: crushedIceSet.normalMap,
+            normalScale: new THREE.Vector2(1.45, 1.45),
+            roughnessMap: crushedIceSet.ormMap,
+            color: '#9AA8B2', // Damp cold crushed ice shadow tone — ZERO mint glow!
+            roughness: 0.85,
             metalness: 0.06,
           })
         )
@@ -612,6 +646,26 @@ normal = normalize(mix(normal, normal * vec3(uSpecularBoost, uSpecularBoost, 1.0
       const m = new THREE.Mesh(mergedOrganic, this.organicMat);
       m.receiveShadow = true;
       this.root.add(m);
+    }
+
+    const mergedClutter = mergeAndDispose(clutterCutoutGeos);
+    if (mergedClutter) {
+      this.root.add(
+        new THREE.Mesh(
+          mergedClutter,
+          new THREE.MeshStandardMaterial({
+            map: clutterAtlas.map,
+            normalMap: clutterAtlas.normalMap,
+            normalScale: new THREE.Vector2(1.1, 1.1),
+            roughnessMap: clutterAtlas.ormMap,
+            metalnessMap: clutterAtlas.ormMap,
+            roughness: 0.92,
+            metalness: 0.30,
+            alphaTest: 0.30,
+            side: THREE.DoubleSide,
+          })
+        )
+      );
     }
 
     const mergedDecals = mergeAndDispose(decalGeos);
