@@ -2217,11 +2217,11 @@ export class MCPFreshWorld {
    * (+ 1 SpotLight + 1 1-Bounce PointLight in PlayerController = strictly 8 lights max!).
    */
   private buildDynamicPointLightPool(): void {
-    const hemi = new THREE.HemisphereLight('#7894B8', '#302822', 0.55);
+    const hemi = new THREE.HemisphereLight('#5A7496', '#1F1915', 0.19);
     this.hemiLight = hemi;
     this.root.add(hemi);
 
-    const amb = new THREE.AmbientLight('#8DA2BA', 0.25);
+    const amb = new THREE.AmbientLight('#6E84A0', 0.07);
     this.ambientLight = amb;
     this.root.add(amb);
 
@@ -2231,7 +2231,7 @@ export class MCPFreshWorld {
         zoneId: 'zone2_central_tcl',
         position: new THREE.Vector3(18.1, 2.75, 9.5),
         color: new THREE.Color('#2E8AFF'),
-        baseIntensity: 16.5,
+        baseIntensity: 12.8,
         distance: 16.0,
         decay: 1.48,
         emitterWidth: 2.2,
@@ -2242,7 +2242,7 @@ export class MCPFreshWorld {
         zoneId: 'zone4_butcher_pink',
         position: new THREE.Vector3(11.8, 2.55, 12.9),
         color: new THREE.Color('#FF4C98'),
-        baseIntensity: 14.8,
+        baseIntensity: 11.5,
         distance: 14.0,
         decay: 1.52,
         emitterWidth: 1.2,
@@ -2253,7 +2253,7 @@ export class MCPFreshWorld {
         zoneId: 'zone4_butcher_pink',
         position: new THREE.Vector3(7.4, 2.52, 12.6),
         color: new THREE.Color('#FF4C98'),
-        baseIntensity: 12.5,
+        baseIntensity: 9.8,
         distance: 12.5,
         decay: 1.52,
         emitterWidth: 1.1,
@@ -2264,7 +2264,7 @@ export class MCPFreshWorld {
         zoneId: 'zone6_utility_forbidden',
         position: new THREE.Vector3(11.5, 2.65, 15.7),
         color: new THREE.Color('#38ECCB'),
-        baseIntensity: 14.0,
+        baseIntensity: 11.0,
         distance: 13.5,
         decay: 1.50,
         emitterWidth: 0.75,
@@ -2275,7 +2275,7 @@ export class MCPFreshWorld {
         zoneId: 'zone6_utility_forbidden',
         position: new THREE.Vector3(12.9, 1.35, 19.12),
         color: new THREE.Color('#F2B438'),
-        baseIntensity: 10.5,
+        baseIntensity: 8.2,
         distance: 11.0,
         decay: 1.58,
         emitterWidth: 0.45,
@@ -2286,7 +2286,7 @@ export class MCPFreshWorld {
         zoneId: 'zone6_utility_forbidden',
         position: new THREE.Vector3(1.1, 2.45, 21.8),
         color: new THREE.Color('#22F07E'),
-        baseIntensity: 12.2,
+        baseIntensity: 9.6,
         distance: 12.5,
         decay: 1.52,
         emitterWidth: 0.85,
@@ -2297,7 +2297,7 @@ export class MCPFreshWorld {
         zoneId: 'zone3_roast_cooked',
         position: new THREE.Vector3(25.25, 2.18, 12.45),
         color: new THREE.Color('#F59D38'),
-        baseIntensity: 12.2,
+        baseIntensity: 9.5,
         distance: 11.5,
         decay: 1.58,
         emitterWidth: 1.1,
@@ -2308,7 +2308,7 @@ export class MCPFreshWorld {
         zoneId: 'zone3_roast_cooked',
         position: new THREE.Vector3(31.0, 2.35, 13.5),
         color: new THREE.Color('#9AAEFF'),
-        baseIntensity: 10.6,
+        baseIntensity: 8.2,
         distance: 12.0,
         decay: 1.55,
         emitterWidth: 0.9,
@@ -2319,7 +2319,7 @@ export class MCPFreshWorld {
         zoneId: 'zone1_entrance',
         position: new THREE.Vector3(30.6, 2.35, 6.2),
         color: new THREE.Color('#548CFF'),
-        baseIntensity: 12.8,
+        baseIntensity: 10.0,
         distance: 14.0,
         decay: 1.50,
         emitterWidth: 0.65,
@@ -2330,7 +2330,7 @@ export class MCPFreshWorld {
         zoneId: 'zone1_entrance',
         position: new THREE.Vector3(28.2, 1.95, 5.0),
         color: new THREE.Color('#D8E4F0'),
-        baseIntensity: 5.4,
+        baseIntensity: 4.2,
         distance: 9.5,
         decay: 1.62,
         emitterWidth: 0.9,
@@ -2341,7 +2341,7 @@ export class MCPFreshWorld {
         zoneId: 'zone5_sundries_alley',
         position: new THREE.Vector3(7.9, 2.55, 5.6),
         color: new THREE.Color('#DFAF52'),
-        baseIntensity: 8.6,
+        baseIntensity: 6.8,
         distance: 11.0,
         decay: 1.58,
         emitterWidth: 0.6,
@@ -2542,23 +2542,23 @@ export class MCPFreshWorld {
 
     if (this.hemiLight) {
       if (lastLightOut) {
-        this.hemiLight.color.set('#3A0E14');
-        this.hemiLight.intensity = 0.32;
+        this.hemiLight.color.set('#28080C');
+        this.hemiLight.intensity = 0.08;
       } else if (active) {
-        this.hemiLight.color.set('#7A1A26');
-        this.hemiLight.intensity = 0.56;
+        this.hemiLight.color.set('#5A101A');
+        this.hemiLight.intensity = 0.18;
       } else {
-        this.hemiLight.color.set('#7894B8');
-        this.hemiLight.intensity = 0.55;
+        this.hemiLight.color.set('#5A7496');
+        this.hemiLight.intensity = 0.19;
       }
     }
     if (this.ambientLight) {
       if (lastLightOut) {
-        this.ambientLight.intensity = 0.18;
+        this.ambientLight.intensity = 0.04;
       } else if (active) {
-        this.ambientLight.intensity = 0.28;
+        this.ambientLight.intensity = 0.06;
       } else {
-        this.ambientLight.intensity = 0.25;
+        this.ambientLight.intensity = 0.07;
       }
     }
     if (lastLightOut) {

@@ -121,17 +121,17 @@ export class GameEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(initW, initH);
     this.renderer.toneMapping = THREE.AgXToneMapping;
-    this.renderer.toneMappingExposure = 0.95;
+    this.renderer.toneMappingExposure = 0.81;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     // 2. Scene + Deep P.T.-style Midnight FogExp2 + PMREM Midnight Wet-Market IBL Reflection Map
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#060B12');
-    this.scene.fog = new THREE.FogExp2('#060B12', 0.026);
+    this.scene.background = new THREE.Color('#04070B');
+    this.scene.fog = new THREE.FogExp2('#04070B', 0.036);
     this.envTexture = buildMidnightMarketEnvironment(this.renderer);
     this.scene.environment = this.envTexture;
-    this.scene.environmentIntensity = 0.85;
+    this.scene.environmentIntensity = 0.38;
 
     this.camera = new THREE.PerspectiveCamera(
       computeResponsiveBaseFov(initW, initH),
@@ -346,7 +346,7 @@ export class GameEngine {
     this.renderer.setPixelRatio(targetDpr);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.composer.setSize(window.innerWidth, window.innerHeight);
-    this.scene.environmentIntensity = this.highQuality ? 0.85 : 0.45;
+    this.scene.environmentIntensity = this.highQuality ? 0.38 : 0.22;
     this.renderer.shadowMap.enabled = this.highQuality;
     this.renderer.shadowMap.needsUpdate = true;
     this.world.setHighQualityEffects(this.highQuality);
@@ -808,16 +808,16 @@ export class GameEngine {
       if (this.player.flashlightOn) {
         this.player.flashlight.intensity = 24.0 * Math.max(0.75, scareOut.flashlightTwitchMult);
       }
-      const baseEnv = this.highQuality ? 0.85 : 0.45;
+      const baseEnv = this.highQuality ? 0.38 : 0.22;
       this.scene.environmentIntensity = baseEnv + scareOut.lightningFlash * 1.15;
       if (scareOut.lightningFlash > 0.05) {
         (this.scene.background as THREE.Color).setRGB(
-          0.025 + scareOut.lightningFlash * 0.45,
-          0.04 + scareOut.lightningFlash * 0.52,
-          0.065 + scareOut.lightningFlash * 0.65
+          0.02 + scareOut.lightningFlash * 0.45,
+          0.03 + scareOut.lightningFlash * 0.52,
+          0.045 + scareOut.lightningFlash * 0.65
         );
       } else if (this.storyQuest.act !== 'ENDING') {
-        (this.scene.background as THREE.Color).set('#060B12');
+        (this.scene.background as THREE.Color).set('#04070B');
       }
       if (hauntOut.vacuumAmbienceMult < 1.0) {
         this.procAudio.updateStormAmbience(
