@@ -110,11 +110,11 @@ export class PlayerController {
     this.camera.updateProjectionMatrix();
 
     // 1. Player handheld flashlight (Cree tactical LED with soft optical cookie + 1024x1024 real-time dynamic shadow!)
-    this.flashlight = new THREE.SpotLight('#FFF4DF', 22.5, 20.0, Math.PI * 0.22, 0.65, 1.60);
+    this.flashlight = new THREE.SpotLight('#FFF6E6', 24.0, 22.0, Math.PI * 0.24, 0.62, 1.0);
     this.flashlight.castShadow = true;
     this.flashlight.shadow.mapSize.set(1024, 1024);
     this.flashlight.shadow.camera.near = 0.25;
-    this.flashlight.shadow.camera.far = 22;
+    this.flashlight.shadow.camera.far = 24;
     this.flashlight.shadow.bias = -0.0005;
     this.flashlight.shadow.normalBias = 0.025;
     this.flashlight.shadow.radius = 2.5;
@@ -126,7 +126,7 @@ export class PlayerController {
     scene.add(this.flashlightTarget);
 
     // 2. Real-time 1-Bounce Diffuse Wall Fill Light (strictly within <= 8 total dynamic lights budget!)
-    this.flashlightBounceLight = new THREE.PointLight('#FFE8C8', 0, 6.8, 2.0);
+    this.flashlightBounceLight = new THREE.PointLight('#FFE8C8', 0, 8.2, 1.4);
     this.flashlightBounceLight.castShadow = false;
     scene.add(this.flashlightBounceLight);
 

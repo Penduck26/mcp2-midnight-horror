@@ -237,17 +237,20 @@ describe('cannon-es Rigid-Body Physics, Wall-Snap & 4-Corner Countertop Lock', (
     }
     expect(storm.currentWindStrength).toBeGreaterThan(0);
 
-    // 3. ElectricalHorrorDirector: verifies blackout (intensityMult === 0) and green/red shift trigger over 25s
+    // 3. ElectricalHorrorDirector: verifies blackout (intensityMult === 0), recovery to 100% LIT, and green/red shift over 80s
     const elec = new ElectricalHorrorDirector();
     let sawBlackout = false;
+    let sawRecoveryAfterBlackout = false;
     let sawRedShift = false;
-    for (let f = 0; f < 1500; f++) {
-      elec.update(1 / 60, f / 60);
+    for (let f = 0; f < 1600; f++) {
+      elec.update(0.05, f * 0.05);
       const z6 = elec.getZoneModulation('zone6_utility_forbidden');
       if (z6.intensityMult === 0) sawBlackout = true;
+      if (sawBlackout && z6.intensityMult >= 0.99) sawRecoveryAfterBlackout = true;
       if (z6.overrideColor && z6.overrideColor.r > 0.7 && z6.overrideColor.g < 0.2) sawRedShift = true;
     }
     expect(sawBlackout, 'ElectricalHorrorDirector must trigger real zone blackouts').toBe(true);
+    expect(sawRecoveryAfterBlackout, 'ElectricalHorrorDirector must recover to 100% LIT after blackout').toBe(true);
     expect(sawRedShift, 'ElectricalHorrorDirector must trigger green->red anomaly color shifts').toBe(true);
 
     // 4. ProduceStockSystem: >= 150 real 3D scanned produce instances across Zone 2 & Zone 5

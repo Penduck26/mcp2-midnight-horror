@@ -418,17 +418,16 @@ export class ObjectInspector3D {
     backdropQuad.frustumCulled = false;
     backdropQuad.renderOrder = -10;
 
-    // 2. "Hand-held flashlight" lighting (0 PointLights -> zero impact on main world budget)
-    const amb = new THREE.AmbientLight('#4A5A68', 0.28);
-    const hemi = new THREE.HemisphereLight('#8FA8BC', '#14110E', 0.5);
-    const fill = new THREE.DirectionalLight('#DCE6F0', 0.5);
-    fill.position.set(1.6, 1.4, 2.2);
-    const rimCyan = new THREE.DirectionalLight('#1E7C86', 1.35);
-    rimCyan.position.set(-2.2, 1.2, -2.6);
-    this.flashlight = new THREE.SpotLight('#EEF6FF', 26, 0, 0.52, 0.65, 2);
+    // 2. Zero-decay bright 3-point studio lighting (immune to distance falloff & main-scene blackouts; 0 PointLights)
+    const hemi = new THREE.HemisphereLight(0xe2e8f0, 0x334155, 1.4);
+    const keyLight = new THREE.DirectionalLight('#F4F8FF', 2.8);
+    keyLight.position.set(-1.4, 2.0, 2.4);
+    const rimCyan = new THREE.DirectionalLight('#7DD3FC', 1.3);
+    rimCyan.position.set(2.2, 1.2, -2.4);
+    this.flashlight = new THREE.SpotLight('#F8FBFF', 1.8, 0, 0.72, 0.7, 0);
     this.flashlight.position.set(-0.85, 1.15, 1.5);
     this.flashlight.target.position.set(0, 0, 0);
-    this.scene.add(backdropQuad, amb, hemi, fill, rimCyan, this.flashlight, this.flashlight.target, this.pivot);
+    this.scene.add(backdropQuad, hemi, keyLight, rimCyan, this.flashlight, this.flashlight.target, this.pivot);
 
     if (typeof document !== 'undefined' && this.hostRoot) {
       const ov = document.createElement('div');
@@ -1058,7 +1057,7 @@ export class ObjectInspector3D {
     // Flashlight "breathing" sway: the light-spot drifts so highlights flow over stains and scratches
     const t = this.openElapsed;
     this.flashlight.position.set(-0.85 + Math.sin(t * 0.9) * 0.1, 1.15 + Math.sin(t * 1.3 + 1.2) * 0.07, 1.5 + Math.cos(t * 0.7) * 0.06);
-    this.flashlight.intensity = 26 * (0.96 + 0.04 * Math.sin(t * 2.1));
+    this.flashlight.intensity = 1.8 * (0.96 + 0.04 * Math.sin(t * 2.1));
 
     // Gentle non-spoiler nudge ONLY after 12 seconds without progressing
     if (!this.actionTriggered && this.openElapsed >= 12.0 && this.actionBtnEl) {
@@ -1110,13 +1109,17 @@ export class ObjectInspector3D {
 
   /**
    * Renders the 3D inspected prop directly on top of the main WebGL canvas using the SAME WebGL context!
+   * Isolates exposure so inspectScene is 100% immune to any main-scene blackout or darkening.
    */
   public renderOverlay(renderer: THREE.WebGLRenderer): void {
     if (!this.isOpen) return;
     const prevAutoClear = renderer.autoClear;
+    const prevExposure = renderer.toneMappingExposure;
     renderer.autoClear = false;
+    renderer.toneMappingExposure = Math.max(prevExposure, 1.25);
     renderer.clearDepth();
     renderer.render(this.scene, this.camera);
+    renderer.toneMappingExposure = prevExposure;
     renderer.autoClear = prevAutoClear;
   }
 }

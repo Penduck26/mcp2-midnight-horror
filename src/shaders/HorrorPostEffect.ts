@@ -40,26 +40,26 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   //    (Prevents linear->sRGB gamma from amplifying dark grain 7x into snow or crushing shadows!)
   vec3 srgb = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
 
-  // Hong Kong Midnight Psychological Horror Filmic S-Curve & Split-Tone (perceptual space)
+  // Hong Kong Midnight Psychological Horror Filmic S-Curve & Split-Tone (perceptual space, zero shadow crush)
   float luma = dot(srgb, vec3(0.2126, 0.7152, 0.0722));
   vec3 sCurve = srgb * srgb * (3.0 - 2.0 * srgb);
-  srgb = mix(srgb, sCurve, 0.14);
+  srgb = mix(srgb, sCurve, 0.06);
 
   float shadowWeight = smoothstep(0.45, 0.0, luma);
   float hiWeight = smoothstep(0.35, 0.88, luma);
-  srgb += vec3(-0.006, 0.005, 0.009) * shadowWeight;
+  srgb += vec3(0.002, 0.008, 0.012) * shadowWeight;
   srgb *= mix(vec3(1.0), vec3(1.03, 1.00, 0.96), hiWeight * 0.35);
 
   // Subtle desaturation in deep shadows
-  srgb = mix(vec3(luma), srgb, mix(0.88, 1.04, smoothstep(0.04, 0.38, luma)));
+  srgb = mix(vec3(luma), srgb, mix(0.90, 1.04, smoothstep(0.04, 0.38, luma)));
 
-  // 3. Soft cinematic vignette
-  float vig = smoothstep(0.95, 0.22, sqrt(r2) * 1.32);
+  // 3. Soft cinematic vignette (gentle framing, never crushes edges to dead black)
+  float vig = smoothstep(1.05, 0.32, sqrt(r2) * 1.18);
   srgb *= mix(1.0 - uVignetteDarkness, 1.0, vig);
 
   // 4. Fine perceptual film grain (subtle 35mm texture, zero salt-and-pepper static)
   float grainNoise = ptHash(gl_FragCoord.xy + fract(uTime * 17.37) * 512.0) - 0.5;
-  float darkBoost = mix(0.95, 0.35, smoothstep(0.04, 0.55, luma));
+  float darkBoost = mix(0.85, 0.32, smoothstep(0.04, 0.55, luma));
   srgb += grainNoise * (uGrainIntensity * darkBoost);
 
   // Convert back to linear for postprocessing output buffer encoding
@@ -79,9 +79,9 @@ export class HorrorGradingEffect extends Effect {
       blendFunction: BlendFunction.NORMAL,
       uniforms: new Map<string, THREE.Uniform<number>>([
         ['uTime', new THREE.Uniform(0)],
-        ['uGrainIntensity', new THREE.Uniform(0.016)],
-        ['uVignetteDarkness', new THREE.Uniform(0.42)],
-        ['uChromaticAberration', new THREE.Uniform(0.0032)],
+        ['uGrainIntensity', new THREE.Uniform(0.014)],
+        ['uVignetteDarkness', new THREE.Uniform(0.22)],
+        ['uChromaticAberration', new THREE.Uniform(0.0028)],
       ]),
     });
   }

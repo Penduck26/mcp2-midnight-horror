@@ -74,6 +74,7 @@ export class MCPFreshWorld {
   private litBulbInst: THREE.InstancedMesh | null = null;
   private litBulbPositions: Array<{ x: number; z: number }> = [];
   private hemiLight: THREE.HemisphereLight | null = null;
+  private ambientLight: THREE.AmbientLight | null = null;
   private porkLampsTeal = false;
   private redEmergencyMode = false;
   private lastLightOut = false;
@@ -2216,19 +2217,23 @@ export class MCPFreshWorld {
    * (+ 1 SpotLight + 1 1-Bounce PointLight in PlayerController = strictly 8 lights max!).
    */
   private buildDynamicPointLightPool(): void {
-    const hemi = new THREE.HemisphereLight('#203046', '#0D0A08', 0.092);
+    const hemi = new THREE.HemisphereLight('#7894B8', '#302822', 0.92);
     this.hemiLight = hemi;
     this.root.add(hemi);
+
+    const amb = new THREE.AmbientLight('#8DA2BA', 0.42);
+    this.ambientLight = amb;
+    this.root.add(amb);
 
     this.lightAnchors.push(
       {
         id: 'anchor_z2_tcl_blue',
         zoneId: 'zone2_central_tcl',
         position: new THREE.Vector3(18.1, 2.75, 9.5),
-        color: new THREE.Color('#1874F8'),
-        baseIntensity: 11.2,
-        distance: 13.5,
-        decay: 1.75,
+        color: new THREE.Color('#2E8AFF'),
+        baseIntensity: 16.5,
+        distance: 16.0,
+        decay: 1.48,
         emitterWidth: 2.2,
         flickerMode: 'tcl_glitch',
       },
@@ -2236,10 +2241,10 @@ export class MCPFreshWorld {
         id: 'anchor_z4_butcher_pink',
         zoneId: 'zone4_butcher_pink',
         position: new THREE.Vector3(11.8, 2.55, 12.9),
-        color: new THREE.Color('#FF3688'),
-        baseIntensity: 10.0,
-        distance: 11.5,
-        decay: 1.8,
+        color: new THREE.Color('#FF4C98'),
+        baseIntensity: 14.8,
+        distance: 14.0,
+        decay: 1.52,
         emitterWidth: 1.2,
         flickerMode: 'pink_hum',
       },
@@ -2247,10 +2252,10 @@ export class MCPFreshWorld {
         id: 'anchor_z4_tonghing_pink',
         zoneId: 'zone4_butcher_pink',
         position: new THREE.Vector3(7.4, 2.52, 12.6),
-        color: new THREE.Color('#FF3688'),
-        baseIntensity: 8.2,
-        distance: 10.0,
-        decay: 1.8,
+        color: new THREE.Color('#FF4C98'),
+        baseIntensity: 12.5,
+        distance: 12.5,
+        decay: 1.52,
         emitterWidth: 1.1,
         flickerMode: 'pink_hum',
       },
@@ -2258,10 +2263,10 @@ export class MCPFreshWorld {
         id: 'anchor_z6_teal_cage',
         zoneId: 'zone6_utility_forbidden',
         position: new THREE.Vector3(11.5, 2.65, 15.7),
-        color: new THREE.Color('#2EE0C0'),
-        baseIntensity: 9.2,
-        distance: 11.0,
-        decay: 1.78,
+        color: new THREE.Color('#38ECCB'),
+        baseIntensity: 14.0,
+        distance: 13.5,
+        decay: 1.50,
         emitterWidth: 0.75,
         flickerMode: 'subtle_ballast',
       },
@@ -2269,10 +2274,10 @@ export class MCPFreshWorld {
         id: 'anchor_z6_yellow_slit',
         zoneId: 'zone6_utility_forbidden',
         position: new THREE.Vector3(12.9, 1.35, 19.12),
-        color: new THREE.Color('#E6A626'),
-        baseIntensity: 6.8,
-        distance: 8.5,
-        decay: 1.9,
+        color: new THREE.Color('#F2B438'),
+        baseIntensity: 10.5,
+        distance: 11.0,
+        decay: 1.58,
         emitterWidth: 0.45,
         flickerMode: 'none',
       },
@@ -2280,10 +2285,10 @@ export class MCPFreshWorld {
         id: 'anchor_z6_exit_green',
         zoneId: 'zone6_utility_forbidden',
         position: new THREE.Vector3(1.1, 2.45, 21.8),
-        color: new THREE.Color('#19E872'),
-        baseIntensity: 8.0,
-        distance: 10.0,
-        decay: 1.8,
+        color: new THREE.Color('#22F07E'),
+        baseIntensity: 12.2,
+        distance: 12.5,
+        decay: 1.52,
         emitterWidth: 0.85,
         flickerMode: 'none',
       },
@@ -2291,10 +2296,10 @@ export class MCPFreshWorld {
         id: 'anchor_z3_roast_amber',
         zoneId: 'zone3_roast_cooked',
         position: new THREE.Vector3(25.25, 2.18, 12.45),
-        color: new THREE.Color('#E88C24'),
-        baseIntensity: 7.8,
-        distance: 9.0,
-        decay: 1.95,
+        color: new THREE.Color('#F59D38'),
+        baseIntensity: 12.2,
+        distance: 11.5,
+        decay: 1.58,
         emitterWidth: 1.1,
         flickerMode: 'none',
       },
@@ -2302,10 +2307,10 @@ export class MCPFreshWorld {
         id: 'anchor_z3_taifu_menu',
         zoneId: 'zone3_roast_cooked',
         position: new THREE.Vector3(31.0, 2.35, 13.5),
-        color: new THREE.Color('#8A9CFF'),
-        baseIntensity: 6.8,
-        distance: 9.5,
-        decay: 1.85,
+        color: new THREE.Color('#9AAEFF'),
+        baseIntensity: 10.6,
+        distance: 12.0,
+        decay: 1.55,
         emitterWidth: 0.9,
         flickerMode: 'subtle_ballast',
       },
@@ -2313,10 +2318,10 @@ export class MCPFreshWorld {
         id: 'anchor_z1_entrance_lift',
         zoneId: 'zone1_entrance',
         position: new THREE.Vector3(30.6, 2.35, 6.2),
-        color: new THREE.Color('#3B76FF'),
-        baseIntensity: 8.4,
-        distance: 11.5,
-        decay: 1.78,
+        color: new THREE.Color('#548CFF'),
+        baseIntensity: 12.8,
+        distance: 14.0,
+        decay: 1.50,
         emitterWidth: 0.65,
         flickerMode: 'none',
       },
@@ -2324,10 +2329,10 @@ export class MCPFreshWorld {
         id: 'anchor_z1_floorplan',
         zoneId: 'zone1_entrance',
         position: new THREE.Vector3(28.2, 1.95, 5.0),
-        color: new THREE.Color('#C8D4E0'),
-        baseIntensity: 2.6,
-        distance: 7.0,
-        decay: 2.0,
+        color: new THREE.Color('#D8E4F0'),
+        baseIntensity: 5.4,
+        distance: 9.5,
+        decay: 1.62,
         emitterWidth: 0.9,
         flickerMode: 'none',
       },
@@ -2335,10 +2340,10 @@ export class MCPFreshWorld {
         id: 'anchor_z5_alley_warm',
         zoneId: 'zone5_sundries_alley',
         position: new THREE.Vector3(7.9, 2.55, 5.6),
-        color: new THREE.Color('#C89E44'),
-        baseIntensity: 4.8,
-        distance: 8.2,
-        decay: 1.95,
+        color: new THREE.Color('#DFAF52'),
+        baseIntensity: 8.6,
+        distance: 11.0,
+        decay: 1.58,
         emitterWidth: 0.6,
         flickerMode: 'subtle_ballast',
       }
@@ -2346,7 +2351,7 @@ export class MCPFreshWorld {
 
     const MAX_ACTIVE_POINT_LIGHTS = 6;
     for (let i = 0; i < MAX_ACTIVE_POINT_LIGHTS; i++) {
-      const pl = new THREE.PointLight('#FFFFFF', 0, 10, 1.8);
+      const pl = new THREE.PointLight('#FFFFFF', 0, 12, 1.55);
       pl.castShadow = false;
       this.root.add(pl);
       this.dynamicLights.push(pl);
@@ -2408,11 +2413,11 @@ export class MCPFreshWorld {
       let mult = elecMod.intensityMult;
       if (anchor.flickerMode === 'tcl_glitch') {
         const phase = elapsedSec % 24;
-        if (phase > 23.4) {
-          mult *= 0.68 + 0.32 * Math.sin(elapsedSec * 55);
+        if (phase > 23.65) {
+          mult *= 0.80 + 0.20 * Math.sin(elapsedSec * 55);
         }
       } else if (anchor.flickerMode === 'pink_hum') {
-        mult *= 0.94 + 0.06 * Math.sin(elapsedSec * 11.5);
+        mult *= 0.96 + 0.04 * Math.sin(elapsedSec * 11.5);
       } else if (anchor.flickerMode === 'subtle_ballast') {
         const chId =
           anchor.zoneId === 'zone6_utility_forbidden'
@@ -2420,20 +2425,20 @@ export class MCPFreshWorld {
             : anchor.zoneId === 'zone3_roast_cooked'
             ? 'zone3_cooked_5panel'
             : 'zone5_alley_tube';
-        mult *= this.livingPhenomena.getBallastBrightness(chId);
+        mult *= Math.max(0.84, this.livingPhenomena.getBallastBrightness(chId));
       }
 
       const dist = Math.sqrt(item.distSq);
-      const fade = THREE.MathUtils.clamp(1.25 - dist / 18, 0.15, 1.0);
+      const fade = THREE.MathUtils.clamp(1.28 - dist / 20, 0.25, 1.0);
 
       if (this.redEmergencyMode) {
         if (anchor.id === 'anchor_z6_exit_green') {
           pl.color.set('#19F078');
-          pl.intensity = (this.lastLightOut ? 5.2 : 10.2) * fade;
+          pl.intensity = (this.lastLightOut ? 7.2 : 12.8) * fade;
         } else {
-          pl.color.set('#D81822');
-          const pulse = 0.72 + 0.28 * Math.sin(elapsedSec * 2.8 + i);
-          pl.intensity = (this.lastLightOut ? 0.62 : anchor.baseIntensity * 0.76) * pulse * fade;
+          pl.color.set('#E2202B');
+          const pulse = 0.78 + 0.22 * Math.sin(elapsedSec * 2.8 + i);
+          pl.intensity = (this.lastLightOut ? 1.4 : anchor.baseIntensity * 0.82) * pulse * fade;
         }
       } else {
         pl.intensity = anchor.baseIntensity * mult * fade;
@@ -2452,11 +2457,13 @@ export class MCPFreshWorld {
           continue;
         }
         const { anchor } = entry;
+        const elecMod = this.electricalDirector.getZoneModulation(anchor.zoneId);
+        const col = elecMod.overrideColor ?? anchor.color;
         posU.set(anchor.position.x, anchor.position.y, anchor.position.z, anchor.emitterWidth ?? 1.0);
         if (this.redEmergencyMode && anchor.id !== 'anchor_z6_exit_green') {
-          colU.set(0.85, 0.08, 0.12, this.lastLightOut ? 0.35 : 1.15);
+          colU.set(0.9, 0.1, 0.14, this.lastLightOut ? 0.55 : 1.45);
         } else {
-          colU.set(anchor.color.r, anchor.color.g, anchor.color.b, 1.35);
+          colU.set(col.r, col.g, col.b, 1.75 * Math.max(0.18, elecMod.intensityMult));
         }
       }
     }
@@ -2503,7 +2510,7 @@ export class MCPFreshWorld {
 
   public setPorkLampsTeal(isTeal: boolean): void {
     this.porkLampsTeal = isTeal;
-    const targetHex = isTeal ? '#2DE1C2' : '#FF3688';
+    const targetHex = isTeal ? '#2DE1C2' : '#FF4C98';
     for (const anchor of this.lightAnchors) {
       if (anchor.id === 'anchor_z4_butcher_pink' || anchor.id === 'anchor_z4_tonghing_pink') {
         anchor.color.set(targetHex);
@@ -2520,7 +2527,7 @@ export class MCPFreshWorld {
     this.lastLightOut = lastLightOut;
 
     // Smoothly dim baked daytime/midnight 3-Bounce GI Lightmap during crimson emergency lockdown
-    const lmScale = lastLightOut ? 0.09 : active ? 0.24 : 1.0;
+    const lmScale = lastLightOut ? 0.22 : active ? 0.45 : 1.0;
     for (const mat of this.lightmappedMaterials) {
       const base = (mat.userData.baseLmIntensity as number | undefined) ?? 1.18;
       mat.lightMapIntensity = base * lmScale;
@@ -2529,20 +2536,29 @@ export class MCPFreshWorld {
     if (active) {
       for (const vm of this.volumetricMaterials) {
         (vm.uniforms.uColor.value as THREE.Color).set('#D81822');
-        vm.uniforms.uOpacity.value = lastLightOut ? 0.03 : 0.085;
+        vm.uniforms.uOpacity.value = lastLightOut ? 0.04 : 0.095;
       }
     }
 
     if (this.hemiLight) {
       if (lastLightOut) {
-        this.hemiLight.color.set('#180507');
-        this.hemiLight.intensity = 0.06;
+        this.hemiLight.color.set('#3A0E14');
+        this.hemiLight.intensity = 0.32;
       } else if (active) {
-        this.hemiLight.color.set('#540E16');
-        this.hemiLight.intensity = 0.18;
+        this.hemiLight.color.set('#7A1A26');
+        this.hemiLight.intensity = 0.56;
       } else {
-        this.hemiLight.color.set('#2C3B52');
-        this.hemiLight.intensity = 0.22;
+        this.hemiLight.color.set('#7894B8');
+        this.hemiLight.intensity = 0.92;
+      }
+    }
+    if (this.ambientLight) {
+      if (lastLightOut) {
+        this.ambientLight.intensity = 0.18;
+      } else if (active) {
+        this.ambientLight.intensity = 0.28;
+      } else {
+        this.ambientLight.intensity = 0.42;
       }
     }
     if (lastLightOut) {
