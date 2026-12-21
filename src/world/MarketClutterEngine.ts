@@ -119,11 +119,16 @@ export class MarketClutterEngine {
       const bd = b.maxZ - b.minZ;
       if (bw < 0.8 && bd < 0.8) continue; // skip tiny pillars
 
-      // Wall-mounted electrical breaker/meter box snapped strictly flush to solid walls (<= 0.005m)
-      if (bw >= 2.0 && b.height >= 2.0 && rand() > 0.35) {
+      // Wall-mounted electrical breaker/meter box ONLY on solid closed walls (never open-front stalls!)
+      const isSolidWallBlock =
+        blk.kind === 'pillar' ||
+        blk.kind === 'shuttered_stall' ||
+        blk.kind === 'lift_platform' ||
+        blk.kind === 'utility_room';
+      if (isSolidWallBlock && bw >= 2.0 && b.height >= 2.0 && rand() > 0.35) {
         const bx = b.minX + 0.55 + rand() * Math.max(0.2, bw - 1.1);
         const bz = b.maxZ + 0.04;
-        const snap = snapWallPropToSolidWall(mapData, bx, 1.38 + range(-0.08, 0.12), bz, 0.5, 0.005);
+        const snap = snapWallPropToSolidWall(mapData, bx, 1.38 + range(-0.08, 0.12), bz, 0.4, 0.005);
         if (snap && canPlaceOnFloor(snap.x + snap.normalX * 0.14, snap.z + snap.normalZ * 0.14, 0.04)) {
           breakers.push({ x: snap.x, y: snap.y, z: snap.z, rotY: snap.rotY, scale: range(0.92, 1.08) });
         }
@@ -465,17 +470,29 @@ export class MarketClutterEngine {
     );
     commitInstanced('hk_ground_debris', kit.debrisSheet.geometry, kit.debrisSheet.material, debris);
 
-    // 4B. Traditional HK Hanging Spring Scales (above fruit, veg, fish, meat & roast stalls!)
-    const scaleSpecs: TransformSpec[] = [
-      { x: 8.35, y: 2.38, z: 5.55, rotY: -Math.PI / 2 },
-      { x: 16.45, y: 2.38, z: 5.75, rotY: Math.PI / 2 },
-      { x: 20.1, y: 2.38, z: 11.75, rotY: 0 },
-      { x: 11.55, y: 2.38, z: 12.85, rotY: Math.PI / 2 },
+    // 4B. Traditional HK Hanging Spring Scales — strictly enforced >= 0.65m clearance from pillars & red lamps!
+    const redLampCoords: Array<[number, number]> = [
+      [8.1, 5.2], [8.1, 6.4], [16.5, 5.6],
+      [20.2, 11.6], [11.6, 12.2], [11.6, 13.8],
+      [25.2, 12.8], [6.2, 10.6],
+    ];
+    const rawScaleSpecs: TransformSpec[] = [
+      { x: 8.15, y: 2.38, z: 5.82, rotY: -Math.PI / 2 },
+      { x: 16.45, y: 2.38, z: 6.45, rotY: Math.PI / 2 },
+      { x: 21.35, y: 2.38, z: 11.15, rotY: 0 }, // Moved clear of 以琳 pillar & red lamp (>= 1.1m clearance!)
+      { x: 11.55, y: 2.38, z: 13.02, rotY: Math.PI / 2 },
       { x: 6.95, y: 2.38, z: 12.95, rotY: Math.PI / 2 },
       { x: 5.15, y: 2.38, z: 10.95, rotY: Math.PI },
-      { x: 25.35, y: 2.38, z: 12.95, rotY: -Math.PI / 2 },
-      { x: 27.15, y: 2.38, z: 10.25, rotY: Math.PI },
+      { x: 24.55, y: 2.38, z: 13.65, rotY: -Math.PI / 2 },
+      { x: 27.15, y: 2.38, z: 9.85, rotY: Math.PI },
     ];
+    const scaleSpecs = rawScaleSpecs.filter((sc) => {
+      if (isInsideAnyBlock(sc.x, sc.z, 0.32)) return false;
+      for (const [lx, lz] of redLampCoords) {
+        if (Math.hypot(sc.x - lx, sc.z - lz) < 0.65) return false;
+      }
+      return true;
+    });
     commitInstanced('hk_hanging_scales', kit.hangingScale.geometry, kit.hangingScale.material, scaleSpecs);
 
     // 4C. Stacked Translucent Takeaway Containers & Commercial Stainless Soup Pots
@@ -571,8 +588,7 @@ export class MarketClutterEngine {
 
     // -------------------------------------------------------------------------
     // 4F. EXTRA PURE HK WET-MARKET PROPS (replacing deleted non-market items in
-    //     Zone 1 entrance & Zone 2/6 alcoves with authentic HK plastic stools,
-    //     stacked produce crates, red/blue wash buckets & coiled washdown hoses!)
+    //     Zone 1 entrance & Zone 2/6 alcoves with authentic HK plastic stools!)
     // -------------------------------------------------------------------------
     const extraStools: TransformSpec[] = [
       { x: 28.25, y: 0, z: 7.75, rotY: 0.4, scale: 1.0, color: '#A0262C' },
@@ -585,23 +601,10 @@ export class MarketClutterEngine {
 
     // -------------------------------------------------------------------------
     // 5. PHYSICAL SAFETY NORMALIZER + 13 PURE WET-MARKET CC0 GLB HERO PROPS
-    //    - Zero European armchairs, zero 21m runaway shelf racks, zero domestic plates
-    //    - Zone 1 entrance (平面圖 & 海天堂 2.5m sightline) strictly protected:
-    //      only low wall-hugging crates/buckets/extinguisher/toolbox <= 0.65m tall
-    //    - Every elevated placement verified strictly inside solid stall counter XZ bounds
+    //    - Every elevated CC0 prop strictly verified via `fitCountertopFootprint`
+    //      against real `mapData.blocks` counters (ZERO floating kettles in front of roast stall!)
     // -------------------------------------------------------------------------
-    const solidCounters: Array<{ minX: number; maxX: number; minZ: number; maxZ: number; topY: number }> = [
-      { minX: 25.15, maxX: 25.75, minZ: 11.4, maxZ: 14.6, topY: 1.00 }, // Zone 3 Roast Showcase
-      { minX: 26.0, maxX: 28.4, minZ: 9.95, maxZ: 10.45, topY: 1.00 }, // Zone 3 Cooked Food
-      { minX: 16.05, maxX: 16.65, minZ: 4.8, maxZ: 6.9, topY: 1.00 }, // Zone 2 Veg Stall
-      { minX: 19.1, maxX: 20.9, minZ: 11.45, maxZ: 12.15, topY: 0.96 }, // Zone 2 Mid Counter
-      { minX: 11.15, maxX: 11.85, minZ: 11.2, maxZ: 14.8, topY: 1.02 }, // Zone 4 Butcher
-      { minX: 4.8, maxX: 6.2, minZ: 10.8, maxZ: 11.6, topY: 1.02 }, // Zone 4 Fish
-    ];
-
     const placePropSafely = (c: CC0Placement): CC0Placement | null => {
-      // Zone 1 entrance sightline guard (2.5m radius around 平面圖 lightbox at 27.8, 5.0):
-      // forbid tall items > 0.65m or anything blocking center walkway
       const distFloorplan = Math.hypot(c.x - 27.8, c.z - 5.0);
       if (distFloorplan < 2.2 && (c.slot === 'barrel' || c.slot === 'broom_mop' || c.slot === 'trash_bin')) {
         return null;
@@ -610,18 +613,12 @@ export class MarketClutterEngine {
         if (!canPlaceOnFloor(c.x, c.z, 0.16)) return null;
         return { ...c, y: 0 };
       }
-      // Elevated prop MUST sit strictly inside a verified solid counter XZ footprint (inset >= 0.08m)
-      for (const s of solidCounters) {
-        if (
-          c.x >= s.minX + 0.08 &&
-          c.x <= s.maxX - 0.08 &&
-          c.z >= s.minZ + 0.08 &&
-          c.z <= s.maxZ - 0.08
-        ) {
-          return { ...c, y: s.topY };
-        }
+      // Elevated CC0 prop MUST fit all 4 XZ corners strictly inside a real solid counter (inset >= 0.08m)
+      const halfExtent = c.slot === 'cutting_board' ? 0.22 : 0.14;
+      const fitted = fitCountertopFootprint(verifiedCounters, c.x, c.z, halfExtent, halfExtent, 0.08);
+      if (fitted) {
+        return { ...c, x: fitted.x, y: fitted.y, z: fitted.z };
       }
-      // No verified solid support beneath -> drop safely onto floor if clear, otherwise discard (ZERO floating!)
       if (canPlaceOnFloor(c.x, c.z, 0.16)) {
         return { ...c, y: 0 };
       }
@@ -647,18 +644,18 @@ export class MarketClutterEngine {
       { slot: 'barrel', x: 14.4, y: 0, z: 16.4, rotY: 1.4, scale: 0.95 },
       { slot: 'broom_mop', x: 11.4, y: 0, z: 15.8, rotY: 0.3, scale: 1.0 },
       { slot: 'broom_mop', x: 26.4, y: 0, z: 15.2, rotY: -0.8, scale: 1.0 },
-      { slot: 'bottle_crate', x: 11.5, y: 1.02, z: 14.3, rotY: 0.4, scale: 1.0 },
-      { slot: 'bottle_crate', x: 5.3, y: 1.02, z: 11.2, rotY: -0.5, scale: 1.0 },
+      { slot: 'bottle_crate', x: 11.5, y: 1.005, z: 14.3, rotY: 0.4, scale: 1.0 },
+      { slot: 'bottle_crate', x: 5.3, y: 1.005, z: 11.2, rotY: -0.5, scale: 1.0 },
       { slot: 'fire_extinguisher', x: 29.8, y: 0, z: 3.4, rotY: 0.5, scale: 1.0 },
       { slot: 'fire_extinguisher', x: 13.2, y: 0, z: 19.1, rotY: -0.4, scale: 1.0 },
       { slot: 'fire_extinguisher', x: 1.6, y: 0, z: 21.1, rotY: 1.2, scale: 1.0 },
       { slot: 'trash_bin', x: 22.8, y: 0, z: 8.2, rotY: 0.3, scale: 0.92 },
       { slot: 'trash_bin', x: 13.0, y: 0, z: 16.2, rotY: -0.6, scale: 0.92 },
       { slot: 'trash_bin', x: 26.2, y: 0, z: 14.6, rotY: 1.1, scale: 0.92 },
-      { slot: 'cutting_board', x: 25.38, y: 1.00, z: 12.45, rotY: 0.12, scale: 1.0 },
-      { slot: 'cutting_board', x: 16.34, y: 1.00, z: 5.85, rotY: -0.2, scale: 1.0 },
-      { slot: 'kitchen_pot', x: 25.40, y: 1.00, z: 13.65, rotY: 0.5, scale: 1.0 },
-      { slot: 'kitchen_pot', x: 27.65, y: 1.00, z: 10.16, rotY: -0.3, scale: 1.0 },
+      { slot: 'cutting_board', x: 25.60, y: 1.005, z: 12.45, rotY: 0.12, scale: 1.0 },
+      { slot: 'cutting_board', x: 16.34, y: 1.005, z: 5.85, rotY: -0.2, scale: 1.0 },
+      { slot: 'kitchen_pot', x: 25.62, y: 1.005, z: 13.55, rotY: 0.5, scale: 1.0 },
+      { slot: 'kitchen_pot', x: 27.65, y: 1.005, z: 10.95, rotY: -0.3, scale: 1.0 },
       { slot: 'jerrycan', x: 13.4, y: 0, z: 17.6, rotY: 0.4, scale: 1.0 },
       { slot: 'jerrycan', x: 4.2, y: 0, z: 19.6, rotY: -0.8, scale: 1.0 },
       { slot: 'toolbox', x: 12.8, y: 0, z: 18.6, rotY: 0.2, scale: 1.0 },

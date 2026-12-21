@@ -160,4 +160,56 @@ describe('cannon-es Rigid-Body Physics, Wall-Snap & 4-Corner Countertop Lock', (
     checkInst('hk_soup_pots', 0.16);
     checkInst('hk_takeaway_stacks', 0.12);
   });
+
+  it('ZERO HANGING CLIP: every hanging spring scale maintains >= 0.50m clearance from all hanging red lamps and blocks', () => {
+    const tex = buildMockTextures();
+    const clutter = new MarketClutterEngine(mapData, tex);
+    const interactive = new InteractiveWorldSystem(mapData, tex);
+
+    const scales = clutter.root.getObjectByName('hk_hanging_scales') as THREE.InstancedMesh | undefined;
+    expect(scales).toBeDefined();
+    const m = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
+
+    for (let i = 0; i < scales!.count; i++) {
+      scales!.getMatrixAt(i, m);
+      pos.setFromMatrixPosition(m);
+      for (const sp of interactive.swingProps) {
+        const d = Math.hypot(pos.x - sp.basePos.x, pos.z - sp.basePos.z);
+        expect(d, `Hanging scale[${i}] too close (${d.toFixed(2)}m) to red lamp ${sp.mesh.name}`).toBeGreaterThanOrEqual(0.5);
+      }
+      for (const blk of mapData.blocks) {
+        const b = blk.bounds;
+        const inside = pos.x >= b.minX && pos.x <= b.maxX && pos.z >= b.minZ && pos.z <= b.maxZ;
+        expect(inside, `Hanging scale[${i}] clips inside block ${blk.id}`).toBe(false);
+      }
+    }
+  });
+
+  it('EXTERIOR 3D NIGHT STREET + LIVING PHENOMENA: perimeter glass/gates, 3D Kowloon street, CCTV shader & ballast engine step cleanly', async () => {
+    const tex = buildMockTextures();
+    const { PerimeterWindowFacade } = await import('../../world/PerimeterWindowFacade');
+    const { ExteriorNightStreet3D } = await import('../../world/ExteriorNightStreet3D');
+    const { LivingMarketPhenomena } = await import('../../world/LivingMarketPhenomena');
+
+    const facade = new PerimeterWindowFacade(mapData, tex);
+    expect(facade.glassBayCount).toBeGreaterThanOrEqual(6);
+    expect(facade.gateBayCount).toBeGreaterThanOrEqual(5);
+
+    const street = new ExteriorNightStreet3D(mapData, tex);
+    expect(street.totalStreetInstances).toBeGreaterThanOrEqual(80);
+
+    const living = new LivingMarketPhenomena();
+    expect(living.leakPoints.length).toBeGreaterThanOrEqual(14);
+    expect(living.ballastChannels.length).toBeGreaterThanOrEqual(4);
+
+    const playerPos = new THREE.Vector3(18, 0, 10);
+    for (let f = 0; f < 120; f++) {
+      facade.update(f / 60);
+      living.update(1 / 60, f / 60, playerPos);
+    }
+    expect(living.getBallastBrightness('zone6_green_cage')).toBeGreaterThanOrEqual(0);
+    expect(living.getBallastBrightness('zone6_green_cage')).toBeLessThanOrEqual(1.1);
+  });
 });
+

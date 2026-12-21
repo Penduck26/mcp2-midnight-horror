@@ -117,6 +117,7 @@ export class PlayerController {
     this.flashlight.shadow.camera.far = 22;
     this.flashlight.shadow.bias = -0.0005;
     this.flashlight.shadow.normalBias = 0.025;
+    this.flashlight.shadow.radius = 2.5;
     if (cookieTexture) {
       this.flashlight.map = cookieTexture;
     }

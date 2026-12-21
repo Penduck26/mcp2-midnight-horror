@@ -564,8 +564,8 @@ export const CC0_TARGET_MAX_DIM: Record<CC0SlotName, number> = {
   bottle_crate: 0.29,
   fire_extinguisher: 0.62,
   trash_bin: 0.92,
-  cutting_board: 0.46,
-  kitchen_pot: 0.30,
+  cutting_board: 0.44,
+  kitchen_pot: 0.22,
   jerrycan: 0.44,
   toolbox: 0.44,
 };

@@ -24,6 +24,9 @@ import { Phase1VisualUpgrade } from './Phase1VisualUpgrade';
 import { MarketClutterEngine } from './MarketClutterEngine';
 import { InteractiveWorldSystem } from './InteractiveWorldSystem';
 import { AtmosphereFX } from './AtmosphereFX';
+import { PerimeterWindowFacade } from './PerimeterWindowFacade';
+import { ExteriorNightStreet3D } from './ExteriorNightStreet3D';
+import { LivingMarketPhenomena } from './LivingMarketPhenomena';
 
 export interface DynamicLightAnchor {
   id: string;
@@ -48,6 +51,9 @@ export class MCPFreshWorld {
   public readonly clutterEngine: MarketClutterEngine;
   public readonly interactive: InteractiveWorldSystem;
   public readonly atmosphere: AtmosphereFX;
+  public readonly perimeterFacade: PerimeterWindowFacade;
+  public readonly exteriorStreet: ExteriorNightStreet3D;
+  public readonly livingPhenomena: LivingMarketPhenomena;
 
   private readonly rotatingFans: THREE.Object3D[] = [];
   private readonly lightmappedMaterials: THREE.MeshStandardMaterial[] = [];
@@ -113,7 +119,28 @@ export class MCPFreshWorld {
     this.root.add(this.atmosphere.root);
     this.root.add(this.volumetricGroup);
 
-    // 7. Enable real-time flashlight shadow receiving/casting on opaque architectural walls & counters
+    // 7. Perimeter Grimy Wet Glass + Rusted 3D Perforated Gates + True 3D HK Late-Night Streetscape
+    this.perimeterFacade = new PerimeterWindowFacade(this.mapData, this.textures);
+    this.root.add(this.perimeterFacade.root);
+    this.exteriorStreet = new ExteriorNightStreet3D(this.mapData, this.textures);
+    this.root.add(this.exteriorStreet.root);
+
+    // 8. Living Market Phenomena (GLSL CCTV snow/tear, aging ballast flicker, 16 drips, seepage, cold mist)
+    this.livingPhenomena = new LivingMarketPhenomena();
+    this.root.add(this.livingPhenomena.root);
+    const cctvPlaneGeo = new THREE.PlaneGeometry(0.96, 0.56);
+    for (const tx of [16.95, 18.10, 19.25]) {
+      const scrF = new THREE.Mesh(cctvPlaneGeo, this.livingPhenomena.cctvMaterial);
+      scrF.name = `cctv_live_screen_n_${tx}`;
+      scrF.position.set(tx, 2.75, 9.57);
+      const scrB = new THREE.Mesh(cctvPlaneGeo, this.livingPhenomena.cctvMaterial);
+      scrB.name = `cctv_live_screen_s_${tx}`;
+      scrB.position.set(tx, 2.75, 9.43);
+      scrB.rotation.y = Math.PI;
+      this.root.add(scrF, scrB);
+    }
+
+    // 9. Enable real-time flashlight shadow receiving/casting on opaque architectural walls & counters
     this.root.traverse((obj) => {
       if (!(obj as THREE.Mesh).isMesh) return;
       const m = obj as THREE.Mesh;
@@ -543,13 +570,21 @@ export class MCPFreshWorld {
       raw.dispose();
     };
 
-    // Outer perimeter stained concrete walls
+    // Outer perimeter concrete curb (0.38m) + upper header beam (0.42m) framing the open glass & rusted gate bays!
     const addPerimeterWall = (x: number, z: number, w: number, d: number) => {
-      const g = createWorldTiledBox(w, ceilingHeight, d, 2.4);
-      const prep = prepareForMerge(g, new THREE.Vector3(x, ceilingHeight / 2, z));
-      assignGlobalLightmapUV1(prep, 'perimeter', this.mapData.meta.dimensions);
-      perimeterGeos.push(prep);
-      g.dispose();
+      const curbH = 0.38;
+      const curb = createWorldTiledBox(w, curbH, d, 2.4);
+      const prepCurb = prepareForMerge(curb, new THREE.Vector3(x, curbH / 2, z));
+      assignGlobalLightmapUV1(prepCurb, 'perimeter', this.mapData.meta.dimensions);
+      perimeterGeos.push(prepCurb);
+      curb.dispose();
+
+      const hdrH = 0.42;
+      const hdr = createWorldTiledBox(w, hdrH, d, 2.4);
+      const prepHdr = prepareForMerge(hdr, new THREE.Vector3(x, ceilingHeight - hdrH / 2, z));
+      assignGlobalLightmapUV1(prepHdr, 'perimeter', this.mapData.meta.dimensions);
+      perimeterGeos.push(prepHdr);
+      hdr.dispose();
     };
     addPerimeterWall(width / 2, -0.15, width + 0.6, 0.3);
     addPerimeterWall(width / 2, depth + 0.15, width + 0.6, 0.3);
@@ -2278,6 +2313,8 @@ export class MCPFreshWorld {
     this.volumetricGroup.visible = enabled;
     this.phase1Upgrade.setHighQualityEffects(enabled);
     this.atmosphere.setEnabled(enabled);
+    this.perimeterFacade.setHighQuality(enabled);
+    this.livingPhenomena.setHighQuality(enabled);
     for (const h of this.wetFloorHandles) {
       h.uniforms.uPuddleStrength.value = enabled ? 1.0 : 0.45;
     }
@@ -2293,6 +2330,9 @@ export class MCPFreshWorld {
   public update(elapsedSec: number, playerPos: THREE.Vector3, cluesFound: number): void {
     const dt = Math.min(0.05, Math.max(0.001, elapsedSec - this.lastElapsed));
     this.lastElapsed = elapsedSec;
+
+    this.perimeterFacade.update(elapsedSec);
+    this.livingPhenomena.update(dt, elapsedSec, playerPos);
 
     // 1. Rank nearest light anchors for the 6 pooled PointLights AND the 8 Wet-Floor Puddle Reflection Emitters!
     const ranked = this.lightAnchors
@@ -2324,7 +2364,14 @@ export class MCPFreshWorld {
       } else if (anchor.flickerMode === 'pink_hum') {
         mult = 0.94 + 0.06 * Math.sin(elapsedSec * 11.5);
       } else if (anchor.flickerMode === 'subtle_ballast') {
-        mult = 0.92 + 0.08 * Math.sin(elapsedSec * 7.2 + i);
+        // Real aging ballast state machine (STEADY -> MICRO_DIP -> ARC_STROBE -> RANDOM_OFF -> IGNITION_FLUTTER)
+        const chId =
+          anchor.zoneId === 'zone6_utility_forbidden'
+            ? 'zone6_green_cage'
+            : anchor.zoneId === 'zone3_roast_cooked'
+            ? 'zone3_cooked_5panel'
+            : 'zone5_alley_tube';
+        mult = this.livingPhenomena.getBallastBrightness(chId);
       }
 
       const dist = Math.sqrt(item.distSq);

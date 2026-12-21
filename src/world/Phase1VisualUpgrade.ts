@@ -287,15 +287,21 @@ export class Phase1VisualUpgrade {
     bellInst.instanceMatrix.needsUpdate = true;
     this.root.add(bellInst);
 
-    // D. Target 10: Emergency Red Bulkhead Caged Lamps along Southwest Escape Corridor (y = 3.15m)
+    // D. Target 10: Emergency Red Bulkhead Caged Lamps along Southwest Escape Corridor (y = 3.28m)
     const bulkheadParts: THREE.BufferGeometry[] = [];
-    const bhBase = new THREE.CylinderGeometry(0.11, 0.12, 0.06, 12);
+    const bhBase = new THREE.CylinderGeometry(0.115, 0.125, 0.06, 12);
     bulkheadParts.push(prepareForMerge(bhBase, new THREE.Vector3(0, 0.03, 0)));
     bhBase.dispose();
-    const bhGuard = new THREE.TorusGeometry(0.095, 0.011, 6, 12);
+    const bhGuard = new THREE.TorusGeometry(0.092, 0.010, 6, 12);
     bhGuard.rotateX(Math.PI / 2);
     bulkheadParts.push(prepareForMerge(bhGuard, new THREE.Vector3(0, -0.055, 0)));
     bhGuard.dispose();
+    for (let r = 0; r < 4; r++) {
+      const a = (r / 4) * Math.PI * 2;
+      const rib = new THREE.CylinderGeometry(0.006, 0.006, 0.125, 5);
+      bulkheadParts.push(prepareForMerge(rib, new THREE.Vector3(Math.cos(a) * 0.088, -0.04, Math.sin(a) * 0.088)));
+      rib.dispose();
+    }
     const bhGeo = mergeAndDispose(bulkheadParts)!;
     const bhPositions: Array<[number, number, number]> = [
       [2.4, 3.28, 20.6],
@@ -306,12 +312,13 @@ export class Phase1VisualUpgrade {
     ];
     const bhInst = new THREE.InstancedMesh(bhGeo, darkConduitMat, bhPositions.length);
     const bhGlowMat = new THREE.MeshStandardMaterial({
-      color: '#6A0C12',
-      emissive: new THREE.Color('#D81620'),
-      emissiveIntensity: 2.4,
-      roughness: 0.22,
+      color: '#3A0408',
+      emissive: new THREE.Color('#8A0810'),
+      emissiveIntensity: 0.85,
+      roughness: 0.12,
+      metalness: 0.15,
     });
-    const bhLensGeo = new THREE.CylinderGeometry(0.078, 0.068, 0.11, 12);
+    const bhLensGeo = new THREE.SphereGeometry(0.072, 12, 8);
     const bhLensInst = new THREE.InstancedMesh(bhLensGeo, bhGlowMat, bhPositions.length);
     bhPositions.forEach(([x, y, z], i) => {
       dummy.position.set(x, y, z);

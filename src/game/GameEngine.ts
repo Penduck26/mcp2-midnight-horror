@@ -101,12 +101,12 @@ export class GameEngine {
     this.renderer.toneMapping = THREE.AgXToneMapping;
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
 
     // 2. Scene + Deep P.T.-style Midnight FogExp2 + PMREM Midnight Wet-Market IBL Reflection Map
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#04070B');
-    this.scene.fog = new THREE.FogExp2('#04070B', 0.048);
+    this.scene.fog = new THREE.FogExp2('#04070B', 0.038);
     this.envTexture = buildMidnightMarketEnvironment(this.renderer);
     this.scene.environment = this.envTexture;
     this.scene.environmentIntensity = 0.56;
@@ -115,13 +115,28 @@ export class GameEngine {
       computeResponsiveBaseFov(initW, initH),
       initW / Math.max(initH, 1),
       0.08,
-      46
+      64
     );
 
     // 3. Photorealistic PBR + Baked 3-Bounce GI World + 4-Phase Elevated Horror Director & 3D Anomaly System
     this.textures = new TextureFactory();
     this.world = new MCPFreshWorld(this.mapData, this.textures);
     this.scene.add(this.world.root);
+
+    // Convenient WebGL2 Polish: Apply Anisotropic Filtering (up to 8x) across all market textures for crisp corridors
+    const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    this.world.root.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const mats = Array.isArray((obj as THREE.Mesh).material)
+        ? ((obj as THREE.Mesh).material as THREE.Material[])
+        : [(obj as THREE.Mesh).material as THREE.Material];
+      for (const m of mats) {
+        const sm = m as THREE.MeshStandardMaterial;
+        if (sm.map) sm.map.anisotropy = maxAniso;
+        if (sm.normalMap) sm.normalMap.anisotropy = maxAniso;
+        if (sm.roughnessMap) sm.roughnessMap.anisotropy = maxAniso;
+      }
+    });
 
     this.director = new MarketDirector();
     this.anomalies = new MarketAnomalySystem(this.mapData, this.textures);
