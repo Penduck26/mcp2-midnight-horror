@@ -124,18 +124,19 @@ describe('No-Mistake-Again Scene Integrity, Real CC0 Library & Interactive Syste
     expect(anomaliesCode).not.toContain('CapsuleGeometry');
   });
 
-  it('verifies >= 15 real scanned CC0 .glb models exist on disk and in manifest.json', async () => {
+  it('verifies >= 12 pure wet-market CC0 .glb models exist on disk and in manifest.json', async () => {
     const { fs, path, repoRoot } = await loadNodeIo();
     const modelsDir = path.join(repoRoot, 'public/assets/models');
     expect(fs.existsSync(modelsDir)).toBe(true);
     const glbs = fs.readdirSync(modelsDir).filter((f) => f.endsWith('.glb'));
-    expect(glbs.length).toBeGreaterThanOrEqual(15);
+    expect(glbs.length).toBeGreaterThanOrEqual(12);
 
     const manifest = JSON.parse(fs.readFileSync(path.join(modelsDir, 'manifest.json'), 'utf8')) as Array<{
       slot: string;
       file: string;
+      assetId?: string;
     }>;
-    expect(manifest.length).toBeGreaterThanOrEqual(15);
+    expect(manifest.length).toBeGreaterThanOrEqual(12);
     for (const entry of manifest) {
       expect(fs.existsSync(path.join(modelsDir, entry.file))).toBe(true);
     }
@@ -210,4 +211,106 @@ describe('No-Mistake-Again Scene Integrity, Real CC0 Library & Interactive Syste
     expect(interactive.mechanisms.length).toBeGreaterThanOrEqual(8);
     expect(interactive.clues.length).toBe(5);
   });
+
+  it('ANTI-RUNAWAY 1: ZERO non-market domestic furniture names in manifest.json, disk GLBs, or scene graph', async () => {
+    const { fs, path, repoRoot } = await loadNodeIo();
+    const bannedFurnitureRe =
+      /armchair|sofa|couch|dining|coffee_table|victorian|antique|baroque|bookshelf|dresser|bed|shelf_rack|folding_chair/i;
+
+    const modelsDir = path.join(repoRoot, 'public/assets/models');
+    const glbs = fs.readdirSync(modelsDir).filter((f) => f.endsWith('.glb'));
+    for (const f of glbs) {
+      expect(f, `Banned furniture GLB on disk: ${f}`).not.toMatch(bannedFurnitureRe);
+    }
+
+    const manifest = JSON.parse(fs.readFileSync(path.join(modelsDir, 'manifest.json'), 'utf8')) as Array<{
+      slot: string;
+      file: string;
+      assetId?: string;
+    }>;
+    for (const entry of manifest) {
+      expect(entry.slot).not.toMatch(bannedFurnitureRe);
+      expect(entry.file).not.toMatch(bannedFurnitureRe);
+      expect(entry.assetId ?? '').not.toMatch(bannedFurnitureRe);
+    }
+
+    for (const root of [clutter.root, interactive.root]) {
+      root.traverse((obj) => {
+        expect(obj.name).not.toMatch(bannedFurnitureRe);
+      });
+    }
+  });
+
+  it('ANTI-RUNAWAY 2: enforces physical size limits (<= 1.35m corridor props, <= 1.85m max prop template)', async () => {
+    const { CC0_TARGET_MAX_DIM, MAX_CORRIDOR_PROP_DIM } = await import('../HKMarketPropKit');
+    for (const [slot, targetDim] of Object.entries(CC0_TARGET_MAX_DIM)) {
+      expect(targetDim, `CC0 slot ${slot} targetDim exceeds 1.35m`).toBeLessThanOrEqual(MAX_CORRIDOR_PROP_DIM);
+    }
+
+    // Check every individual InstancedMesh template geometry in MarketClutterEngine
+    clutter.root.traverse((obj) => {
+      if (!(obj as THREE.InstancedMesh).isInstancedMesh) return;
+      const im = obj as THREE.InstancedMesh;
+      im.geometry.computeBoundingBox();
+      const bb = im.geometry.boundingBox;
+      if (!bb) return;
+      const sz = new THREE.Vector3();
+      bb.getSize(sz);
+      const maxEdge = Math.max(sz.x, sz.y, sz.z);
+      if (im.name === 'hk_pvc_curtains') return; // architectural doorway strip curtain (2.08m door height)
+      // Hand trucks / brooms <= 1.85m; all regular corridor props <= 1.35m
+      const limit = im.name === 'hk_hand_trucks' || im.name === 'hk_mop_brooms' ? 1.85 : 1.35;
+      expect(maxEdge, `Instanced template ${im.name} too large: ${maxEdge.toFixed(2)}m`).toBeLessThanOrEqual(limit);
+    });
+  });
+
+  it('ANTI-RUNAWAY 3: ZERO anti-gravity floating floor/counter props (every kickable, foam lid, and clue supported <= 0.03m)', () => {
+    interactive.root.updateMatrixWorld(true);
+
+    // 1. Every kickable prop must sit on floor (min.y <= 0.03m)
+    for (const kp of interactive.kickables) {
+      const box = new THREE.Box3().setFromObject(kp.mesh);
+      expect(box.min.y, `Kickable ${kp.id} floating at y=${box.min.y.toFixed(3)}`).toBeLessThanOrEqual(0.03);
+    }
+
+    // 2. Every foam_lid mechanism must sit flush on its grounded foam base (gap <= 0.03m)
+    for (const mech of interactive.mechanisms) {
+      if (mech.kind !== 'foam_lid') continue;
+      const baseObj = interactive.root.getObjectByName(`${mech.id}_base`);
+      expect(baseObj, `Foam lid ${mech.id} missing grounded base box`).toBeDefined();
+      const baseBox = new THREE.Box3().setFromObject(baseObj!);
+      const lidBox = new THREE.Box3().setFromObject(mech.mesh);
+      expect(baseBox.min.y).toBeLessThanOrEqual(0.03);
+      expect(Math.abs(lidBox.min.y - baseBox.max.y), `Lid ${mech.id} floating above base`).toBeLessThanOrEqual(0.03);
+    }
+
+    // 3. Every clue must sit flush on either a verified solid counter or its own grounded support crate (gap <= 0.03m)
+    const verifiedCounters = [
+      { minX: 25.15, maxX: 25.75, minZ: 11.4, maxZ: 14.6, topY: 1.0 },
+      { minX: 16.05, maxX: 16.65, minZ: 4.8, maxZ: 6.9, topY: 1.0 },
+      { minX: 19.1, maxX: 20.9, minZ: 11.45, maxZ: 12.15, topY: 0.96 },
+    ];
+    for (const clue of interactive.clues) {
+      const clueBox = new THREE.Box3().setFromObject(clue.mesh);
+      const crateObj = interactive.root.getObjectByName(`${clue.id}_support_crate`);
+      let supported = clueBox.min.y <= 0.03;
+      if (crateObj) {
+        const cBox = new THREE.Box3().setFromObject(crateObj);
+        if (cBox.min.y <= 0.03 && Math.abs(clueBox.min.y - cBox.max.y) <= 0.03) supported = true;
+      }
+      for (const sc of verifiedCounters) {
+        if (
+          clue.pos.x >= sc.minX &&
+          clue.pos.x <= sc.maxX &&
+          clue.pos.z >= sc.minZ &&
+          clue.pos.z <= sc.maxZ &&
+          Math.abs(clueBox.min.y - sc.topY) <= 0.03
+        ) {
+          supported = true;
+        }
+      }
+      expect(supported, `Clue ${clue.id} floating without solid support at y=${clueBox.min.y.toFixed(3)}`).toBe(true);
+    }
+  });
 });
+

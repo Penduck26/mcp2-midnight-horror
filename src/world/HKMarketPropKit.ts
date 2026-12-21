@@ -546,17 +546,32 @@ export type CC0SlotName =
   | 'barrel'
   | 'broom_mop'
   | 'bottle_crate'
-  | 'shelf_rack'
   | 'fire_extinguisher'
   | 'trash_bin'
   | 'cutting_board'
   | 'kitchen_pot'
-  | 'folding_chair'
   | 'jerrycan'
-  | 'toolbox'
-  | 'industrial_lamp'
-  | 'cardboard_box_2'
-  | 'ceramic_bowl';
+  | 'toolbox';
+
+/** Real-world maximum bounding-box dimension (meters) for each pure wet-market GLB slot. */
+export const CC0_TARGET_MAX_DIM: Record<CC0SlotName, number> = {
+  crate: 0.48,
+  bucket: 0.36,
+  cardboard_box: 0.50,
+  stool: 0.45,
+  barrel: 0.85,
+  broom_mop: 1.22,
+  bottle_crate: 0.29,
+  fire_extinguisher: 0.62,
+  trash_bin: 0.92,
+  cutting_board: 0.46,
+  kitchen_pot: 0.30,
+  jerrycan: 0.44,
+  toolbox: 0.44,
+};
+
+/** Hard physical upper bound for any single non-architectural corridor/counter prop (meters). */
+export const MAX_CORRIDOR_PROP_DIM = 1.35;
 
 export interface CC0Placement {
   slot: CC0SlotName;
@@ -568,14 +583,17 @@ export interface CC0Placement {
 }
 
 /**
- * Loads all 18 real CC0 Poly Haven GLB models from `public/assets/models/cc0_*.glb`
- * and grounds every instance cleanly via `Box3.min.y` (graceful no-op in headless/test environments).
+ * Loads the 13 pure wet-market CC0 Poly Haven GLB models from `public/assets/models/cc0_*.glb`.
+ * Enforces:
+ * 1. Exact real-world Box3 scale normalization (`CC0_TARGET_MAX_DIM`) + hard `<= 1.35m` cap
+ * 2. Post-rotation/post-scale worldBox gravity lock (`worldBox.min.y === targetSupportY`)
+ * (Graceful no-op in headless/test environments without DOM/fetch).
  */
 export function loadCC0MarketGLBs(parent: THREE.Group, placements: CC0Placement[]): void {
   if (typeof window === 'undefined' || typeof fetch === 'undefined') return;
 
   const loader = new GLTFLoader();
-  const bySlot = new Map<string, CC0Placement[]>();
+  const bySlot = new Map<CC0SlotName, CC0Placement[]>();
   for (const p of placements) {
     const arr = bySlot.get(p.slot) ?? [];
     arr.push(p);
@@ -584,13 +602,17 @@ export function loadCC0MarketGLBs(parent: THREE.Group, placements: CC0Placement[
 
   for (const [slot, items] of bySlot.entries()) {
     const url = `./assets/models/cc0_${slot}.glb`;
+    const targetMax = Math.min(CC0_TARGET_MAX_DIM[slot] ?? 0.6, MAX_CORRIDOR_PROP_DIM);
     loader.load(
       url,
       (gltf) => {
         const template = gltf.scene;
         template.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(template);
-        const minY = Number.isFinite(box.min.y) ? box.min.y : 0;
+        const rawBox = new THREE.Box3().setFromObject(template);
+        const rawSize = new THREE.Vector3();
+        rawBox.getSize(rawSize);
+        const rawMax = Math.max(rawSize.x, rawSize.y, rawSize.z, 0.001);
+        const normFactor = targetMax / rawMax;
 
         template.traverse((obj) => {
           if ((obj as THREE.Mesh).isMesh) {
@@ -608,9 +630,19 @@ export function loadCC0MarketGLBs(parent: THREE.Group, placements: CC0Placement[
 
         for (const item of items) {
           const clone = template.clone(true);
-          clone.scale.setScalar(item.scale);
-          clone.position.set(item.x, item.y - minY * item.scale, item.z);
-          clone.rotation.y = item.rotY;
+          clone.name = `cc0_${slot}`;
+          // Clamp user scale multiplier so final max dimension NEVER exceeds MAX_CORRIDOR_PROP_DIM (1.35m)
+          const clampedMult = Math.min(Math.max(item.scale, 0.5), MAX_CORRIDOR_PROP_DIM / targetMax);
+          const finalScale = normFactor * clampedMult;
+          clone.scale.setScalar(finalScale);
+          clone.rotation.set(0, item.rotY, 0);
+          clone.position.set(item.x, item.y, item.z);
+          clone.updateMatrixWorld(true);
+          // Recompute exact worldBox after rotation & scale, then snap bottom flush to item.y
+          const worldBox = new THREE.Box3().setFromObject(clone);
+          if (Number.isFinite(worldBox.min.y)) {
+            clone.position.y += item.y - worldBox.min.y;
+          }
           parent.add(clone);
         }
       },
@@ -621,3 +653,4 @@ export function loadCC0MarketGLBs(parent: THREE.Group, placements: CC0Placement[
     );
   }
 }
+

@@ -7,6 +7,8 @@ import { mergeAndDispose, prepareForMerge } from './GeometryUtils';
 export interface KickableProp {
   id: string;
   mesh: THREE.Object3D;
+  instMesh: THREE.InstancedMesh;
+  instIdx: number;
   pos: THREE.Vector3;
   vel: THREE.Vector3;
   rotY: number;
@@ -48,7 +50,7 @@ export interface HangingSwingProp {
 
 /**
  * Interactive Wet-Market Physics, Operable Mechanisms & Diegetic 3D Clues:
- * - 42 kickable/knockable physical props (slide, tumble, bounce off walls + 3D material impact audio)
+ * - 42 kickable/knockable physical props batched into 4 InstancedMeshes (saves 38 draw calls!)
  * - Brush-past swinging hanging red lamps & spring scales
  * - 11 operable real market mechanisms (3 breaker boxes, 2 exhaust fans, 4 liftable foam lids, 2 rattling shutters)
  * - 5 diegetic 3D inspectable HK market clues (soaked ledger, 01:44 AM patrol log, torn notice, cold-room keytag, receipt)
@@ -66,6 +68,7 @@ export class InteractiveWorldSystem {
   private readonly mapData: MCPFreshMapData;
   private readonly lastPlayerPos = new THREE.Vector3();
   private readonly playerVel = new THREE.Vector3();
+  private readonly kickDummy = new THREE.Object3D();
 
   constructor(mapData: MCPFreshMapData, textures: TextureFactory) {
     this.mapData = mapData;
@@ -179,6 +182,29 @@ export class InteractiveWorldSystem {
       { x: 2.1, z: 21.6, kind: 'can' },
     ];
 
+    const bucketMat = plasticMat('#FFFFFF');
+    const aframeMat = plasticMat('#C49A18');
+    const counts = {
+      bucket: kickSpecs.filter((k) => k.kind === 'bucket').length,
+      can: kickSpecs.filter((k) => k.kind === 'can').length,
+      lid: kickSpecs.filter((k) => k.kind === 'lid').length,
+      aframe: kickSpecs.filter((k) => k.kind === 'aframe').length,
+    };
+    const instByKind: Record<'bucket' | 'can' | 'lid' | 'aframe', THREE.InstancedMesh> = {
+      bucket: new THREE.InstancedMesh(bucketGeo, bucketMat, Math.max(1, counts.bucket)),
+      can: new THREE.InstancedMesh(canGeo, metalMat, Math.max(1, counts.can)),
+      lid: new THREE.InstancedMesh(lidGeo, foamMat, Math.max(1, counts.lid)),
+      aframe: new THREE.InstancedMesh(aFrameGeo, aframeMat, Math.max(1, counts.aframe)),
+    };
+    instByKind.bucket.name = 'kickable_buckets_inst';
+    instByKind.can.name = 'kickable_cans_inst';
+    instByKind.lid.name = 'kickable_lids_inst';
+    instByKind.aframe.name = 'kickable_aframes_inst';
+    this.root.add(instByKind.bucket, instByKind.can, instByKind.lid, instByKind.aframe);
+
+    const cursors = { bucket: 0, can: 0, lid: 0, aframe: 0 };
+    const tmpCol = new THREE.Color();
+
     kickSpecs.forEach((ks, i) => {
       const geo =
         ks.kind === 'bucket'
@@ -188,23 +214,34 @@ export class InteractiveWorldSystem {
           : ks.kind === 'lid'
           ? lidGeo
           : aFrameGeo;
-      const mat =
-        ks.kind === 'can'
-          ? metalMat
-          : ks.kind === 'lid'
-          ? foamMat
-          : plasticMat(ks.col ?? '#A0262C');
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.name = `kickable_${ks.kind}_${i}`;
-      mesh.position.set(ks.x, 0, ks.z);
-      mesh.rotation.y = (i * 1.13) % (Math.PI * 2);
-      this.root.add(mesh);
+      const instMesh = instByKind[ks.kind];
+      const instIdx = cursors[ks.kind]++;
+      const rotY = (i * 1.13) % (Math.PI * 2);
+
+      this.kickDummy.position.set(ks.x, 0, ks.z);
+      this.kickDummy.rotation.set(0, rotY, 0);
+      this.kickDummy.scale.set(1, 1, 1);
+      this.kickDummy.updateMatrix();
+      instMesh.setMatrixAt(instIdx, this.kickDummy.matrix);
+      if (ks.kind === 'bucket') {
+        instMesh.setColorAt(instIdx, tmpCol.set(ks.col ?? '#A0262C'));
+      }
+
+      // Lightweight off-scene proxy mesh for exact Box3 bounds verification (0 draw calls!)
+      const proxyMesh = new THREE.Mesh(geo, metalMat);
+      proxyMesh.name = `kickable_${ks.kind}_${i}`;
+      proxyMesh.position.set(ks.x, 0, ks.z);
+      proxyMesh.rotation.y = rotY;
+      proxyMesh.updateMatrixWorld(true);
+
       this.kickables.push({
-        id: mesh.name,
-        mesh,
+        id: proxyMesh.name,
+        mesh: proxyMesh,
+        instMesh,
+        instIdx,
         pos: new THREE.Vector3(ks.x, 0, ks.z),
         vel: new THREE.Vector3(),
-        rotY: mesh.rotation.y,
+        rotY,
         angVel: 0,
         tilt: 0,
         radius: ks.kind === 'can' ? 0.14 : ks.kind === 'lid' ? 0.28 : 0.22,
@@ -213,6 +250,10 @@ export class InteractiveWorldSystem {
         impactCooldown: 0,
       });
     });
+    for (const im of Object.values(instByKind)) {
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    }
 
     // -------------------------------------------------------------------------
     // 2. BRUSH-PAST SWINGING HANGING RED MARKET LAMPS & SPRING SCALES
@@ -324,14 +365,22 @@ export class InteractiveWorldSystem {
       });
     }
 
-    // 3C. Liftable Styrofoam Fish Box Lids (4)
+    // 3C. Liftable Styrofoam Fish Box Lids (4) — each strictly paired with its own grounded foam box base!
+    const foamBaseGeo = new THREE.BoxGeometry(0.54, 0.312, 0.38);
+    foamBaseGeo.translate(0, 0.156, 0);
     const lidMechLocs: Array<{ id: string; x: number; y: number; z: number; label: string }> = [
-      { id: 'mech_lid_z2', x: 16.2, y: 0.32, z: 10.5, label: '掀開發泡膠魚箱蓋' },
-      { id: 'mech_lid_z4_fish', x: 5.2, y: 0.32, z: 10.2, label: '掀開魚檔發泡膠蓋' },
-      { id: 'mech_lid_z4_meat', x: 12.4, y: 0.32, z: 12.1, label: '掀開鮮肉檔發泡膠蓋' },
-      { id: 'mech_lid_z5', x: 7.4, y: 0.32, z: 6.1, label: '掀開巷邊發泡膠蓋' },
+      { id: 'mech_lid_z2', x: 16.2, y: 0.312, z: 10.5, label: '掀開發泡膠魚箱蓋' },
+      { id: 'mech_lid_z4_fish', x: 5.2, y: 0.312, z: 10.2, label: '掀開魚檔發泡膠蓋' },
+      { id: 'mech_lid_z4_meat', x: 12.4, y: 0.312, z: 12.1, label: '掀開鮮肉檔發泡膠蓋' },
+      { id: 'mech_lid_z5', x: 7.4, y: 0.312, z: 6.1, label: '掀開巷邊發泡膠蓋' },
     ];
     for (const lm of lidMechLocs) {
+      // Grounded foam fish box directly beneath the lid (minY = 0, topY = 0.312)
+      const baseBox = new THREE.Mesh(foamBaseGeo, foamMat);
+      baseBox.name = `${lm.id}_base`;
+      baseBox.position.set(lm.x, 0, lm.z);
+      this.root.add(baseBox);
+
       const g = new THREE.Mesh(lidGeo, foamMat);
       g.name = lm.id;
       g.position.set(lm.x, lm.y, lm.z);
@@ -370,7 +419,13 @@ export class InteractiveWorldSystem {
 
     // -------------------------------------------------------------------------
     // 4. 5 DIEGETIC 3D INSPECTABLE HK MARKET CLUES
+    //    (Every clue sits strictly flush on a verified solid counter or its own
+    //     grounded plastic market crate — ZERO floating boards in mid-air!)
     // -------------------------------------------------------------------------
+    const clueSupportCrateGeo = new THREE.BoxGeometry(0.46, 0.30, 0.36);
+    clueSupportCrateGeo.translate(0, 0.15, 0);
+    const clueCrateMat = plasticMat('#205992');
+
     const clueSpecs: Array<{
       id: string;
       titleZh: string;
@@ -378,21 +433,23 @@ export class InteractiveWorldSystem {
       x: number;
       y: number;
       z: number;
+      needsCrateSupport?: boolean;
     }> = [
       {
         id: 'clue_torn_notice',
         titleZh: '撕爛停電維修告示（Zone 1 入口）',
         bodyZh: '【管理處通告】本街市將於凌晨 01:30 進行冷氣機房總掣檢修，全部捲閘自動落鎖。切勿獨留場內，如遇異常跳電請即往西南角緊急出口。',
-        x: 27.9,
-        y: 1.05,
-        z: 5.8,
+        x: 28.4,
+        y: 0.309,
+        z: 6.4,
+        needsCrateSupport: true,
       },
       {
         id: 'clue_soaked_ledger',
         titleZh: '濕透街市手寫賬簿（Zone 2 菜檔）',
         bodyZh: '「廿三號晚收市點數：明富凍肉 14 箱、順發菜心 8 籃……凌晨 01:44 中央三連電視忽然自己著咗，仲播緊影住條走廊嘅閉路電視。」',
         x: 16.35,
-        y: 1.02,
+        y: 1.009,
         z: 5.8,
       },
       {
@@ -400,7 +457,7 @@ export class InteractiveWorldSystem {
         titleZh: '凍房後備鎖匙膠牌（明富凍肉側）',
         bodyZh: '泛黃膠牌以黑箱頭筆寫上：「冷氣機房備用總掣密碼提示：睇清楚入口平面圖紅星移咗去邊，再搵齊四個位數。」',
         x: 19.4,
-        y: 1.02,
+        y: 0.969,
         z: 11.8,
       },
       {
@@ -408,7 +465,7 @@ export class InteractiveWorldSystem {
         titleZh: '潮興滷味收銀單據（Zone 3 燒味檔）',
         bodyZh: '「2026-12-21 01:44:26 — 斬料單 #0007：總重 0.007 KG。備註：無人落單，但後巷條抽氣扇停咗之後，啲鐵鉤自己開始搖。」',
         x: 25.35,
-        y: 1.02,
+        y: 1.009,
         z: 12.7,
       },
       {
@@ -416,13 +473,21 @@ export class InteractiveWorldSystem {
         titleZh: '管理處 01:44 AM 巡更紀錄表（Zone 6）',
         bodyZh: '「01:40 檢查洗手間門縫燈未關；01:42 聽到鮮肉檔有斬骨聲，行埋去一個人都冇；01:44 全部出口鎖死，緊急門拍卡機仲著緊紅燈……」',
         x: 10.6,
-        y: 1.06,
+        y: 0.309,
         z: 20.1,
+        needsCrateSupport: true,
       },
     ];
 
     const clueGeo = new THREE.BoxGeometry(0.24, 0.018, 0.30);
     for (const c of clueSpecs) {
+      if (c.needsCrateSupport) {
+        const supportCrate = new THREE.Mesh(clueSupportCrateGeo, clueCrateMat);
+        supportCrate.name = `${c.id}_support_crate`;
+        supportCrate.position.set(c.x, 0, c.z);
+        supportCrate.rotation.y = 0.15;
+        this.root.add(supportCrate);
+      }
       const m = new THREE.Mesh(clueGeo, paperMat);
       m.name = c.id;
       m.position.set(c.x, c.y, c.z);
@@ -504,7 +569,7 @@ export class InteractiveWorldSystem {
       if (bestMech.kind === 'foam_lid') {
         audio?.playPropImpact('foam', bestMech.pos, playerPos, 1.0);
         bestMech.mesh.rotation.z = bestMech.active ? 0.75 : 0.0;
-        bestMech.mesh.position.y = bestMech.active ? 0.44 : 0.32;
+        bestMech.mesh.position.y = bestMech.active ? 0.44 : 0.312;
         return { message: bestMech.active ? '掀開發泡膠魚箱蓋，入面只剩融化碎冰與腥水。' : '蓋回發泡膠箱蓋。' };
       }
       audio?.playShutterRattle();
@@ -524,7 +589,7 @@ export class InteractiveWorldSystem {
       this.breakerBlackoutTimer = Math.max(0, this.breakerBlackoutTimer - safeDt);
     }
 
-    // 1. Update 42 Kickable Physics Props (player foot kick + sliding + wall bounce + audio!)
+    // 1. Update 42 Kickable Physics Props (batched across 4 InstancedMeshes -> only 4 draw calls!)
     for (const kp of this.kickables) {
       if (kp.impactCooldown > 0) kp.impactCooldown -= safeDt;
       const dx = kp.pos.x - playerPos.x;
@@ -575,6 +640,13 @@ export class InteractiveWorldSystem {
         kp.tilt = Math.min(1.1, kp.tilt + kp.vel.length() * safeDt * 0.45);
         kp.mesh.position.set(kp.pos.x, kp.baseY, kp.pos.z);
         kp.mesh.rotation.set(kp.tilt * 0.35, kp.rotY, 0);
+
+        this.kickDummy.position.set(kp.pos.x, kp.baseY, kp.pos.z);
+        this.kickDummy.rotation.set(kp.tilt * 0.35, kp.rotY, 0);
+        this.kickDummy.scale.set(1, 1, 1);
+        this.kickDummy.updateMatrix();
+        kp.instMesh.setMatrixAt(kp.instIdx, this.kickDummy.matrix);
+        kp.instMesh.instanceMatrix.needsUpdate = true;
       }
     }
 

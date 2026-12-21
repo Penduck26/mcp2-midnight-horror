@@ -13,30 +13,21 @@ from pathlib import Path
 OUT_DIR = Path("/home/antigravity/Penduck26/mcp2-midnight-horror/public/assets/models")
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-# 18 curated slots (existing 7 + 11 new practical HK wet-market / industrial / kitchen scanned props)
+# 13 strict wet-market / industrial CC0 slots (zero domestic furniture: no armchair/sofa/table/shelf/plate)
 DESIRED_PATTERNS = [
-    # Existing 7 (preserved if already present)
-    ("crate", ["plastic_crate_01", "plastic_crate"]),
-    ("bucket", ["wooden_bucket_01", "bucket"]),
-    ("cardboard_box", ["cardboard_box_01", "cardboard_box"]),
-    ("stool", ["folding_wooden_stool", "stool"]),
-    ("barrel", ["Barrel_01", "metal_barrel"]),
-    ("broom_mop", ["plastic_broom", "broom"]),
-    ("bottle_crate", ["bleach_bottle", "bottle"]),
-    # 11+ New practical wet-market / kitchen / industrial CC0 models
-    ("shelf_rack", ["steel_frame_shelves", "industrial_shelf", "shelf", "rack"]),
-    ("fire_extinguisher", ["fire_extinguisher", "extinguisher"]),
-    ("trash_bin", ["trash_bin", "garbage_bin", "waste_bin", "dustbin", "trash_can"]),
-    ("pallet", ["wooden_pallet", "pallet", "shipping_pallet"]),
-    ("cutting_board", ["cutting_board", "chopping_board", "butcher_block"]),
-    ("kitchen_pot", ["cooking_pot", "metal_pot", "saucepan", "kettle", "bowl"]),
-    ("folding_chair", ["folding_chair", "plastic_chair", "metal_chair", "chair"]),
-    ("jerrycan", ["jerrycan", "gas_can", "oil_can", "canister", "jug"]),
-    ("toolbox", ["tool_box", "toolbox", "metal_box", "ammo_box", "utility_box"]),
-    ("industrial_lamp", ["industrial_wall_lamp", "factory_lamp", "hanging_lamp", "cage_lamp", "lamp"]),
-    ("cardboard_box_2", ["cardboard_box_02", "cardboard_box_03", "shipping_box", "box"]),
-    ("ceramic_bowl", ["ceramic_bowl", "porcelain_bowl", "enamel_bowl", "plate"]),
-    ("wet_sack", ["burlap_sack", "flour_sack", "sack", "trash_bag", "bag"]),
+    ("crate", ["plastic_crate_01"]),
+    ("bucket", ["wooden_bucket_01"]),
+    ("cardboard_box", ["cardboard_box_01"]),
+    ("stool", ["folding_wooden_stool"]),
+    ("barrel", ["Barrel_01"]),
+    ("broom_mop", ["plastic_broom"]),
+    ("bottle_crate", ["bleach_bottle"]),
+    ("fire_extinguisher", ["korean_fire_extinguisher_01"]),
+    ("trash_bin", ["metal_trash_can"]),
+    ("cutting_board", ["wooden_cutting_board"]),
+    ("kitchen_pot", ["vintage_electric_kettle"]),
+    ("jerrycan", ["metal_jerrycan"]),
+    ("toolbox", ["metal_toolbox"]),
 ]
 
 

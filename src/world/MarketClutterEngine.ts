@@ -535,57 +535,103 @@ export class MarketClutterEngine {
     }
 
     // -------------------------------------------------------------------------
-    // 5. ASYNC LOAD ALL 18 REAL SCANNED POLY HAVEN CC0 GLB HERO PROPS ACROSS ZONES 1-6
+    // 4F. EXTRA PURE HK WET-MARKET PROPS (replacing deleted non-market items in
+    //     Zone 1 entrance & Zone 2/6 alcoves with authentic HK plastic stools,
+    //     stacked produce crates, red/blue wash buckets & coiled washdown hoses!)
     // -------------------------------------------------------------------------
+    const extraStools: TransformSpec[] = [
+      { x: 28.25, y: 0, z: 7.75, rotY: 0.4, scale: 1.0, color: '#A0262C' },
+      { x: 28.75, y: 0, z: 7.95, rotY: 1.2, scale: 0.96, color: '#1F568C' },
+      { x: 14.2, y: 0, z: 7.4, rotY: -0.5, scale: 1.0, color: '#2B7240' },
+      { x: 24.8, y: 0, z: 15.6, rotY: 0.9, scale: 0.98, color: '#A0262C' },
+      { x: 10.05, y: 0, z: 20.25, rotY: 0.2, scale: 1.0, color: '#1F568C' },
+    ];
+    commitInstanced('hk_extra_stools', kit.plasticStool.geometry, kit.plasticStool.material, extraStools);
+
+    // -------------------------------------------------------------------------
+    // 5. PHYSICAL SAFETY NORMALIZER + 13 PURE WET-MARKET CC0 GLB HERO PROPS
+    //    - Zero European armchairs, zero 21m runaway shelf racks, zero domestic plates
+    //    - Zone 1 entrance (平面圖 & 海天堂 2.5m sightline) strictly protected:
+    //      only low wall-hugging crates/buckets/extinguisher/toolbox <= 0.65m tall
+    //    - Every elevated placement verified strictly inside solid stall counter XZ bounds
+    // -------------------------------------------------------------------------
+    const solidCounters: Array<{ minX: number; maxX: number; minZ: number; maxZ: number; topY: number }> = [
+      { minX: 25.15, maxX: 25.75, minZ: 11.4, maxZ: 14.6, topY: 1.00 }, // Zone 3 Roast Showcase
+      { minX: 26.0, maxX: 28.4, minZ: 9.95, maxZ: 10.45, topY: 1.00 }, // Zone 3 Cooked Food
+      { minX: 16.05, maxX: 16.65, minZ: 4.8, maxZ: 6.9, topY: 1.00 }, // Zone 2 Veg Stall
+      { minX: 19.1, maxX: 20.9, minZ: 11.45, maxZ: 12.15, topY: 0.96 }, // Zone 2 Mid Counter
+      { minX: 11.15, maxX: 11.85, minZ: 11.2, maxZ: 14.8, topY: 1.02 }, // Zone 4 Butcher
+      { minX: 4.8, maxX: 6.2, minZ: 10.8, maxZ: 11.6, topY: 1.02 }, // Zone 4 Fish
+    ];
+
+    const placePropSafely = (c: CC0Placement): CC0Placement | null => {
+      // Zone 1 entrance sightline guard (2.5m radius around 平面圖 lightbox at 27.8, 5.0):
+      // forbid tall items > 0.65m or anything blocking center walkway
+      const distFloorplan = Math.hypot(c.x - 27.8, c.z - 5.0);
+      if (distFloorplan < 2.2 && (c.slot === 'barrel' || c.slot === 'broom_mop' || c.slot === 'trash_bin')) {
+        return null;
+      }
+      if (c.y <= 0.05) {
+        if (!canPlaceOnFloor(c.x, c.z, 0.16)) return null;
+        return { ...c, y: 0 };
+      }
+      // Elevated prop MUST sit strictly inside a verified solid counter XZ footprint (inset >= 0.08m)
+      for (const s of solidCounters) {
+        if (
+          c.x >= s.minX + 0.08 &&
+          c.x <= s.maxX - 0.08 &&
+          c.z >= s.minZ + 0.08 &&
+          c.z <= s.maxZ - 0.08
+        ) {
+          return { ...c, y: s.topY };
+        }
+      }
+      // No verified solid support beneath -> drop safely onto floor if clear, otherwise discard (ZERO floating!)
+      if (canPlaceOnFloor(c.x, c.z, 0.16)) {
+        return { ...c, y: 0 };
+      }
+      return null;
+    };
+
     const rawCC0Placements: CC0Placement[] = [
-      // Original 7 CC0 models
-      { slot: 'crate', x: 29.8, y: 0, z: 7.4, rotY: 0.3, scale: 0.85 },
-      { slot: 'crate', x: 16.0, y: 0, z: 10.6, rotY: -0.2, scale: 0.85 },
-      { slot: 'crate', x: 24.2, y: 0, z: 14.8, rotY: 0.6, scale: 0.85 },
-      { slot: 'cardboard_box', x: 29.2, y: 0, z: 8.2, rotY: 0.4, scale: 0.9 },
-      { slot: 'cardboard_box', x: 18.2, y: 0, z: 11.2, rotY: -0.5, scale: 0.9 },
-      { slot: 'cardboard_box', x: 8.3, y: 0, z: 4.3, rotY: 0.2, scale: 0.85 },
-      { slot: 'cardboard_box', x: 13.8, y: 0, z: 19.6, rotY: 1.1, scale: 0.88 },
-      { slot: 'bucket', x: 11.8, y: 0, z: 15.6, rotY: 0.5, scale: 0.9 },
-      { slot: 'bucket', x: 6.6, y: 0, z: 10.4, rotY: 1.2, scale: 0.9 },
-      { slot: 'bucket', x: 12.6, y: 0, z: 17.8, rotY: -0.4, scale: 0.88 },
-      { slot: 'stool', x: 24.8, y: 0, z: 12.4, rotY: 0.8, scale: 0.9 },
-      { slot: 'stool', x: 12.6, y: 0, z: 14.6, rotY: -0.3, scale: 0.9 },
-      { slot: 'stool', x: 7.3, y: 0, z: 7.8, rotY: 0.4, scale: 0.9 },
-      { slot: 'barrel', x: 2.2, y: 0, z: 19.5, rotY: 0.2, scale: 0.82 },
-      { slot: 'barrel', x: 14.4, y: 0, z: 16.4, rotY: 1.4, scale: 0.82 },
-      { slot: 'broom_mop', x: 11.4, y: 0, z: 15.8, rotY: 0.3, scale: 0.95 },
-      { slot: 'broom_mop', x: 26.4, y: 0, z: 15.2, rotY: -0.8, scale: 0.95 },
+      // 13 Pure HK Wet-Market Industrial CC0 GLB Models (all Box3-normalized <= 1.25m)
+      { slot: 'crate', x: 29.8, y: 0, z: 7.4, rotY: 0.3, scale: 1.0 },
+      { slot: 'crate', x: 16.0, y: 0, z: 10.6, rotY: -0.2, scale: 1.0 },
+      { slot: 'crate', x: 24.2, y: 0, z: 14.8, rotY: 0.6, scale: 1.0 },
+      { slot: 'cardboard_box', x: 29.2, y: 0, z: 8.2, rotY: 0.4, scale: 1.0 },
+      { slot: 'cardboard_box', x: 18.2, y: 0, z: 11.2, rotY: -0.5, scale: 1.0 },
+      { slot: 'cardboard_box', x: 8.3, y: 0, z: 4.3, rotY: 0.2, scale: 0.95 },
+      { slot: 'cardboard_box', x: 13.8, y: 0, z: 19.6, rotY: 1.1, scale: 0.98 },
+      { slot: 'bucket', x: 11.8, y: 0, z: 15.6, rotY: 0.5, scale: 1.0 },
+      { slot: 'bucket', x: 6.6, y: 0, z: 10.4, rotY: 1.2, scale: 1.0 },
+      { slot: 'bucket', x: 12.6, y: 0, z: 17.8, rotY: -0.4, scale: 0.95 },
+      { slot: 'stool', x: 24.8, y: 0, z: 12.4, rotY: 0.8, scale: 1.0 },
+      { slot: 'stool', x: 12.6, y: 0, z: 14.6, rotY: -0.3, scale: 1.0 },
+      { slot: 'stool', x: 7.3, y: 0, z: 7.8, rotY: 0.4, scale: 1.0 },
+      { slot: 'barrel', x: 2.2, y: 0, z: 19.5, rotY: 0.2, scale: 0.95 },
+      { slot: 'barrel', x: 14.4, y: 0, z: 16.4, rotY: 1.4, scale: 0.95 },
+      { slot: 'broom_mop', x: 11.4, y: 0, z: 15.8, rotY: 0.3, scale: 1.0 },
+      { slot: 'broom_mop', x: 26.4, y: 0, z: 15.2, rotY: -0.8, scale: 1.0 },
       { slot: 'bottle_crate', x: 11.5, y: 1.02, z: 14.3, rotY: 0.4, scale: 1.0 },
       { slot: 'bottle_crate', x: 5.3, y: 1.02, z: 11.2, rotY: -0.5, scale: 1.0 },
-      { slot: 'bottle_crate', x: 11.2, y: 0.88, z: 15.18, rotY: 0.2, scale: 1.0 },
-      // 11 Newly downloaded Poly Haven CC0 models
-      { slot: 'shelf_rack', x: 28.8, y: 0, z: 3.4, rotY: 0.0, scale: 0.85 },
-      { slot: 'shelf_rack', x: 24.8, y: 0, z: 15.6, rotY: Math.PI / 2, scale: 0.85 },
-      { slot: 'fire_extinguisher', x: 27.9, y: 0, z: 5.4, rotY: 0.5, scale: 0.95 },
-      { slot: 'fire_extinguisher', x: 13.2, y: 0, z: 19.1, rotY: -0.4, scale: 0.95 },
-      { slot: 'fire_extinguisher', x: 1.6, y: 0, z: 21.1, rotY: 1.2, scale: 0.95 },
-      { slot: 'trash_bin', x: 22.8, y: 0, z: 8.2, rotY: 0.3, scale: 0.88 },
-      { slot: 'trash_bin', x: 13.0, y: 0, z: 16.2, rotY: -0.6, scale: 0.88 },
-      { slot: 'trash_bin', x: 26.2, y: 0, z: 14.6, rotY: 1.1, scale: 0.88 },
-      { slot: 'cutting_board', x: 25.38, y: 1.01, z: 12.45, rotY: 0.12, scale: 1.1 },
-      { slot: 'cutting_board', x: 16.34, y: 1.01, z: 5.85, rotY: -0.2, scale: 1.05 },
-      { slot: 'kitchen_pot', x: 25.40, y: 1.01, z: 13.65, rotY: 0.5, scale: 0.95 },
-      { slot: 'kitchen_pot', x: 27.65, y: 1.01, z: 10.16, rotY: -0.3, scale: 0.95 },
-      { slot: 'folding_chair', x: 28.2, y: 0, z: 7.8, rotY: 0.8, scale: 0.85 },
-      { slot: 'folding_chair', x: 14.2, y: 0, z: 7.4, rotY: -0.5, scale: 0.85 },
-      { slot: 'jerrycan', x: 13.4, y: 0, z: 17.6, rotY: 0.4, scale: 0.92 },
-      { slot: 'jerrycan', x: 4.2, y: 0, z: 19.6, rotY: -0.8, scale: 0.92 },
-      { slot: 'toolbox', x: 12.8, y: 0, z: 18.6, rotY: 0.2, scale: 0.95 },
-      { slot: 'toolbox', x: 29.4, y: 0, z: 4.2, rotY: -0.4, scale: 0.95 },
-      { slot: 'industrial_lamp', x: 13.4, y: 2.35, z: 17.4, rotY: -Math.PI / 2, scale: 0.9 },
-      { slot: 'industrial_lamp', x: 11.8, y: 2.35, z: 15.1, rotY: 0, scale: 0.9 },
-      { slot: 'cardboard_box_2', x: 19.8, y: 0.97, z: 11.78, rotY: 0.15, scale: 0.95 },
-      { slot: 'cardboard_box_2', x: 8.42, y: 0.56, z: 6.25, rotY: -0.25, scale: 0.9 },
-      { slot: 'ceramic_bowl', x: 25.40, y: 1.01, z: 12.15, rotY: 0.4, scale: 1.0 },
-      { slot: 'ceramic_bowl', x: 26.85, y: 1.01, z: 10.18, rotY: -0.2, scale: 1.0 },
+      { slot: 'fire_extinguisher', x: 29.8, y: 0, z: 3.4, rotY: 0.5, scale: 1.0 },
+      { slot: 'fire_extinguisher', x: 13.2, y: 0, z: 19.1, rotY: -0.4, scale: 1.0 },
+      { slot: 'fire_extinguisher', x: 1.6, y: 0, z: 21.1, rotY: 1.2, scale: 1.0 },
+      { slot: 'trash_bin', x: 22.8, y: 0, z: 8.2, rotY: 0.3, scale: 0.92 },
+      { slot: 'trash_bin', x: 13.0, y: 0, z: 16.2, rotY: -0.6, scale: 0.92 },
+      { slot: 'trash_bin', x: 26.2, y: 0, z: 14.6, rotY: 1.1, scale: 0.92 },
+      { slot: 'cutting_board', x: 25.38, y: 1.00, z: 12.45, rotY: 0.12, scale: 1.0 },
+      { slot: 'cutting_board', x: 16.34, y: 1.00, z: 5.85, rotY: -0.2, scale: 1.0 },
+      { slot: 'kitchen_pot', x: 25.40, y: 1.00, z: 13.65, rotY: 0.5, scale: 1.0 },
+      { slot: 'kitchen_pot', x: 27.65, y: 1.00, z: 10.16, rotY: -0.3, scale: 1.0 },
+      { slot: 'jerrycan', x: 13.4, y: 0, z: 17.6, rotY: 0.4, scale: 1.0 },
+      { slot: 'jerrycan', x: 4.2, y: 0, z: 19.6, rotY: -0.8, scale: 1.0 },
+      { slot: 'toolbox', x: 12.8, y: 0, z: 18.6, rotY: 0.2, scale: 1.0 },
+      { slot: 'toolbox', x: 29.4, y: 0, z: 4.2, rotY: -0.4, scale: 1.0 },
     ];
-    const cc0Placements = rawCC0Placements.filter((c) => c.y > 0.1 || canPlaceOnFloor(c.x, c.z, 0.14));
+    const cc0Placements = rawCC0Placements
+      .map(placePropSafely)
+      .filter((c): c is CC0Placement => c !== null);
 
     loadCC0MarketGLBs(this.root, cc0Placements);
   }
