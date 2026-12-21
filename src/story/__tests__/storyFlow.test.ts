@@ -193,6 +193,82 @@ describe('Phase A:《01:44 AM 尚鮮市場・鎖閘夜》5-Act Mystery Walkthrou
     expect(lockEvents).toEqual([true, false, true, false, true, false, true, false]);
   });
 
+  it('inspector upgrade: flashlight SpotLight, hollow 5-face boxes, two-stage lid->fuse extraction, modal-ui-active body class', async () => {
+    const quest = new StoryQuestManager();
+    const inspector = new ObjectInspector3D(quest, null);
+
+    let spot = 0;
+    let hemi = 0;
+    let point = 0;
+    inspector.scene.traverse((o) => {
+      if ((o as THREE.SpotLight).isSpotLight) spot++;
+      if ((o as THREE.HemisphereLight).isHemisphereLight) hemi++;
+      if ((o as THREE.PointLight).isPointLight) point++;
+    });
+    expect(spot).toBe(1);
+    expect(hemi).toBe(1);
+    expect(point).toBe(0);
+
+    for (const kind of ['foam_box', 'electrician_box'] as const) {
+      let fired = 0;
+      inspector.open({ kind, onActionComplete: () => fired++ });
+      // true hollow box: floor + 4 walls (+ lip) as separate meshes, no single solid body
+      expect(inspector.getDebugState().hollowPartCount).toBeGreaterThanOrEqual(5);
+
+      // Extraction BEFORE lid open does nothing
+      inspector.extractFuse();
+      inspector.update(0.6, 390, 844);
+      expect(fired).toBe(0);
+      expect(inspector.getDebugState().lidOpened).toBe(false);
+
+      // Stage 1: open lid (no inventory yet)
+      inspector.openLid();
+      expect(inspector.getDebugState().lidOpened).toBe(true);
+      for (let i = 0; i < 40; i++) inspector.update(0.05, 390, 844);
+      expect(fired).toBe(0);
+
+      // Stage 2: extract -> callback only after the 0.5s rise animation, exactly once
+      inspector.extractFuse();
+      expect(fired).toBe(0);
+      for (let i = 0; i < 20; i++) inspector.update(0.05, 390, 844);
+      expect(fired).toBe(1);
+      inspector.extractFuse();
+      inspector.triggerPrimaryAction();
+      inspector.close();
+      expect(fired).toBe(1);
+      expect(quest.isUiLocked()).toBe(false);
+    }
+
+    // triggerPrimaryAction drives both stages for boxes
+    let f2 = 0;
+    inspector.open({ kind: 'foam_box', onActionComplete: () => f2++ });
+    inspector.triggerPrimaryAction();
+    expect(inspector.getDebugState().lidOpened).toBe(true);
+    inspector.triggerPrimaryAction();
+    inspector.close(); // closing mid-extraction must not lose the item
+    expect(f2).toBe(1);
+
+    // Source-level: body class toggled by all 3 modals, hidden by CSS
+    const fsMod = 'node:' + 'fs';
+    const pathMod = 'node:' + 'path';
+    const urlMod = 'node:' + 'url';
+    const fs = (await import(/* @vite-ignore */ fsMod)) as { readFileSync(p: string, enc: 'utf8'): string };
+    const path = (await import(/* @vite-ignore */ pathMod)) as {
+      join(...p: string[]): string;
+      dirname(p: string): string;
+    };
+    const url = (await import(/* @vite-ignore */ urlMod)) as { fileURLToPath(u: string): string };
+    const root = path.join(path.dirname(url.fileURLToPath(import.meta.url)), '../../..');
+    for (const f of ['ObjectInspector3D', 'NoticeModal', 'FuseBoxModal']) {
+      const src = fs.readFileSync(path.join(root, `src/ui/${f}.ts`), 'utf8');
+      expect(src).toContain("classList.add('modal-ui-active')");
+      expect(src).toContain("classList.remove('modal-ui-active')");
+    }
+    const css = fs.readFileSync(path.join(root, 'src/styles/main.css'), 'utf8');
+    expect(css).toContain('body.modal-ui-active #mobile-controls');
+    expect(css).toContain('body.modal-ui-active #hud-crosshair');
+  });
+
   it('enforces single-shot 20.0s hard-stop crying envelope for ashi_cry_20s', async () => {
     const { RealFoleyAudioEngine } = await import('../../audio/RealFoleyAudioEngine');
     const foley = new RealFoleyAudioEngine();

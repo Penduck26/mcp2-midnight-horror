@@ -181,6 +181,7 @@ export class FuseBoxModal {
     this.isOpen = true;
     this.onUnlockSuccessCb = onUnlockSuccess ?? null;
     this.quest.setUiLock('fusebox_modal', true);
+    if (typeof document !== 'undefined') document.body.classList.add('modal-ui-active');
     this.syncUi();
     if (this.overlayEl) this.overlayEl.style.display = 'flex';
   }
@@ -190,5 +191,6 @@ export class FuseBoxModal {
     this.isOpen = false;
     if (this.overlayEl) this.overlayEl.style.display = 'none';
     this.quest.setUiLock('fusebox_modal', false);
+    if (typeof document !== 'undefined') document.body.classList.remove('modal-ui-active');
   }
 }

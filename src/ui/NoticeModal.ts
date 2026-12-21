@@ -64,6 +64,7 @@ export class NoticeModal {
     this.isOpen = true;
     this.onCloseCb = onClose ?? null;
     this.quest.setUiLock('notice_modal', true);
+    if (typeof document !== 'undefined') document.body.classList.add('modal-ui-active');
 
     if (this.overlayEl && this.cardEl && this.titleEl && this.subEl && this.bodyEl) {
       this.titleEl.textContent = data.titleZh;
@@ -98,6 +99,7 @@ export class NoticeModal {
     this.activeNoticeId = null;
     if (this.overlayEl) this.overlayEl.style.display = 'none';
     this.quest.setUiLock('notice_modal', false);
+    if (typeof document !== 'undefined') document.body.classList.remove('modal-ui-active');
     if (closedId) {
       this.quest.markNoticeClosed(closedId);
     }

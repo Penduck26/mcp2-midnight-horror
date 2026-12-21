@@ -753,3 +753,18 @@ body,
 .toast-bar.visible {
   opacity: 1;
 }
+
+/* Modal UI active: hide main HUD behind inspector / notice / fuse-box modals */
+body.modal-ui-active .ingame-hud,
+body.modal-ui-active #hud-top-left,
+body.modal-ui-active #hud-top-right,
+body.modal-ui-active #hud-crosshair,
+body.modal-ui-active .crosshair,
+body.modal-ui-active #mobile-controls,
+body.modal-ui-active .mobile-controls,
+body.modal-ui-active .interact-prompt,
+body.modal-ui-active #btn-interact {
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
