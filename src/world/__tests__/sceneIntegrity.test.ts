@@ -6,6 +6,7 @@ import type { TextureFactory } from '../../textures/TextureFactory';
 import { MarketClutterEngine } from '../MarketClutterEngine';
 import { Phase1VisualUpgrade } from '../Phase1VisualUpgrade';
 import { OrganicStockSystem } from '../OrganicStockSystem';
+import { MassacreSceneEngine } from '../MassacreSceneEngine';
 
 const mapData = rawMapData as MCPFreshMapData;
 
@@ -153,5 +154,24 @@ describe('Phase 3 Scene Integrity & 10x 3D Ecosystem Contract', () => {
       }
     });
     expect(meshCount).toBeGreaterThanOrEqual(6);
+  });
+
+  it('mounts >= 10 distinct articulated 3D corpses, >= 45 severed limbs/heads/viscera, and >= 80 blood decals', () => {
+    const massacre = new MassacreSceneEngine(mapData);
+    expect(massacre.totalHeroCorpses).toBeGreaterThanOrEqual(10);
+    expect(massacre.totalAnatomyInstances).toBeGreaterThanOrEqual(45);
+    expect(massacre.totalBloodDecals).toBeGreaterThanOrEqual(80);
+
+    // Verify Zone 2 (x 15..22) and Zone 3 roast showcases (x 25..28, z 10..15) are populated
+    let zone2Corpses = 0;
+    let zone3Corpses = 0;
+    massacre.root.traverse((obj) => {
+      if (obj.userData?.isHeroCorpse) {
+        if (obj.position.x >= 14 && obj.position.x <= 22) zone2Corpses++;
+        if (obj.position.x >= 25 && obj.position.x <= 28 && obj.position.z >= 10 && obj.position.z <= 16) zone3Corpses++;
+      }
+    });
+    expect(zone2Corpses).toBeGreaterThanOrEqual(2);
+    expect(zone3Corpses).toBeGreaterThanOrEqual(2);
   });
 });

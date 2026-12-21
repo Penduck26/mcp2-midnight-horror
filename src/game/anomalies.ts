@@ -222,58 +222,118 @@ export class MarketAnomalySystem {
   }
 
   private buildRaincoatFigure(textures: TextureFactory): void {
-    // Photorealistic 2.5D Nano Banana 3 shadowy Hong Kong butcher cutout (roughness 0.96, zero glossy chess primitives!)
-    const propsAtlas = textures.getHorrorPropsAtlas();
-    const butcherUV = propsAtlas.uvMap['butcher_shadow'];
-
-    const butcherMat = new THREE.MeshStandardMaterial({
-      map: propsAtlas.map,
-      normalMap: propsAtlas.normalMap,
-      normalScale: new THREE.Vector2(0.75, 0.75),
-      roughnessMap: propsAtlas.ormMap,
-      color: '#B8BEC6',
-      roughness: 0.96,
+    // 100% solid opaque 3D sculpted hooded midnight butcher (ZERO transparent 2D cutout holes!)
+    const steelSet = textures.getStainlessSteelSet();
+    const darkRubberMat = new THREE.MeshStandardMaterial({
+      map: steelSet.map,
+      normalMap: steelSet.normalMap,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      color: '#111316',
+      roughness: 0.88,
+      metalness: 0.06,
+    });
+    const wetApronMat = new THREE.MeshStandardMaterial({
+      map: steelSet.map,
+      normalMap: steelSet.normalMap,
+      normalScale: new THREE.Vector2(0.65, 0.65),
+      color: '#1E0D0E', // Damp dark blood-soaked matte rubber butcher apron
+      roughness: 0.34,
+      metalness: 0.08,
+    });
+    const pitchFaceMat = new THREE.MeshStandardMaterial({
+      color: '#040507',
+      roughness: 0.98,
       metalness: 0.0,
-      transparent: true,
-      alphaTest: 0.08,
-      depthWrite: true,
-      side: THREE.DoubleSide,
+    });
+    const cleaverMat = new THREE.MeshStandardMaterial({
+      map: steelSet.map,
+      normalMap: steelSet.normalMap,
+      color: '#9BA2A8',
+      roughness: 0.24,
+      metalness: 0.90,
+    });
+    const bloodTipMat = new THREE.MeshStandardMaterial({
+      color: '#4E0406',
+      roughness: 0.06,
+      metalness: 0.12,
     });
 
-    const cardGeo = new THREE.PlaneGeometry(1.18, 1.88, 4, 4);
-    const posAttr = cardGeo.getAttribute('position');
-    for (let i = 0; i < posAttr.count; i++) {
-      const nx = posAttr.getX(i) / 0.59;
-      posAttr.setZ(i, (1.0 - nx * nx) * 0.055);
+    const bodyGroup = new THREE.Group();
+    bodyGroup.userData.isSolid3DButcher = true;
+
+    // Sculpted draped raincoat torso & flared lower coat (LatheGeometry with organic folds)
+    const coatPts = [
+      new THREE.Vector2(0.32, 0.24),
+      new THREE.Vector2(0.28, 0.62),
+      new THREE.Vector2(0.24, 1.02),
+      new THREE.Vector2(0.27, 1.36),
+      new THREE.Vector2(0.21, 1.48),
+      new THREE.Vector2(0.11, 1.54),
+    ];
+    const coatGeo = new THREE.LatheGeometry(coatPts, 14);
+    const cPos = coatGeo.getAttribute('position');
+    for (let i = 0; i < cPos.count; i++) {
+      const x = cPos.getX(i);
+      const y = cPos.getY(i);
+      const z = cPos.getZ(i);
+      const ang = Math.atan2(z, x);
+      const fold = 1.0 + 0.06 * Math.sin(ang * 5.0 + y * 3.0);
+      cPos.setXYZ(i, x * 1.08 * fold, y, z * 0.78 * fold);
     }
-    cardGeo.computeVertexNormals();
-    remapUV(cardGeo, butcherUV);
-    const figureMesh = new THREE.Mesh(cardGeo, butcherMat);
-    figureMesh.position.y = 0.94;
-    this.raincoatGroup.add(figureMesh);
+    coatGeo.computeVertexNormals();
+    bodyGroup.add(new THREE.Mesh(coatGeo, darkRubberMat));
 
-    // Soft feathered dark shadow mist halo behind silhouette so edges dissolve into corridor gloom
-    const mistCanvas = document.createElement('canvas');
-    mistCanvas.width = 128;
-    mistCanvas.height = 128;
-    const mCtx = mistCanvas.getContext('2d')!;
-    const g = mCtx.createRadialGradient(64, 68, 8, 64, 64, 62);
-    g.addColorStop(0.0, 'rgba(4, 7, 11, 0.72)');
-    g.addColorStop(0.52, 'rgba(6, 10, 15, 0.34)');
-    g.addColorStop(1.0, 'rgba(6, 10, 15, 0.0)');
-    mCtx.fillStyle = g;
-    mCtx.fillRect(0, 0, 128, 128);
-    const mistTex = new THREE.CanvasTexture(mistCanvas);
-    const mistMat = new THREE.MeshBasicMaterial({
-      map: mistTex,
-      transparent: true,
-      depthWrite: false,
-      opacity: 0.78,
-      side: THREE.DoubleSide,
-    });
-    const mistPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 2.08), mistMat);
-    mistPlane.position.set(0, 0.98, -0.06);
-    this.raincoatGroup.add(mistPlane);
+    // Wet dark rubber butcher apron front shield
+    const apronGeo = new THREE.CylinderGeometry(0.21, 0.25, 1.06, 12, 1, false, -Math.PI * 0.42, Math.PI * 0.84);
+    const apronMesh = new THREE.Mesh(apronGeo, wetApronMat);
+    apronMesh.position.set(0, 0.92, 0.04);
+    bodyGroup.add(apronMesh);
+
+    // Solid opaque hunched hood + recessed pitch-black face core (zero transparency!)
+    const hoodGeo = new THREE.SphereGeometry(0.165, 14, 12);
+    hoodGeo.scale(0.95, 1.18, 1.12);
+    const hoodMesh = new THREE.Mesh(hoodGeo, darkRubberMat);
+    hoodMesh.position.set(0, 1.65, -0.02);
+    hoodMesh.rotation.x = 0.22;
+    bodyGroup.add(hoodMesh);
+
+    const faceCore = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 10), pitchFaceMat);
+    faceCore.position.set(0, 1.62, 0.06);
+    bodyGroup.add(faceCore);
+
+    // Heavy wet rubber boots + trouser legs grounded at y = 0
+    for (const sx of [-0.11, 0.11]) {
+      const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.072, 0.42, 10), darkRubberMat);
+      boot.position.set(sx, 0.21, 0.0);
+      bodyGroup.add(boot);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.22), darkRubberMat);
+      foot.position.set(sx, 0.04, 0.05);
+      bodyGroup.add(foot);
+    }
+
+    // Broad drooping arms (left arm hanging heavy, right arm clutching bloodstained butcher cleaver)
+    const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.56, 6, 10), darkRubberMat);
+    leftArm.position.set(-0.27, 1.12, 0.03);
+    leftArm.rotation.z = 0.14;
+    bodyGroup.add(leftArm);
+
+    const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.56, 6, 10), darkRubberMat);
+    rightArm.position.set(0.27, 1.10, 0.06);
+    rightArm.rotation.set(-0.16, 0, -0.12);
+    bodyGroup.add(rightArm);
+
+    // 3D Stainless Butcher Cleaver with glistening blood-dipped blade edge in right hand
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.26, 0.11), cleaverMat);
+    blade.position.set(0.30, 0.66, 0.16);
+    blade.rotation.x = 0.28;
+    bodyGroup.add(blade);
+
+    const bloodEdge = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.13, 0.055), bloodTipMat);
+    bloodEdge.position.set(0.30, 0.58, 0.19);
+    bloodEdge.rotation.x = 0.28;
+    bodyGroup.add(bloodEdge);
+
+    this.raincoatGroup.add(bodyGroup);
   }
 
   private buildRedFloorArrowRoute(uvRect: UVRect): void {

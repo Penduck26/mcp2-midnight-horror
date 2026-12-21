@@ -84,7 +84,6 @@ function makeGrimySurfaceTexture(baseHex: string, streakHex: string, seedInit: n
 export function createHKPropKitTemplates(textures: TextureFactory): HKPropKitTemplates {
   const steelSet = textures.getStainlessSteelSet();
   const woodSet = textures.getButcherOakWoodSet();
-  const posterAtlas = textures.getPosterAtlas();
   const clutterAtlas = textures.getHkClutterAtlas();
   const plasticTex = makeGrimySurfaceTexture('#D8D4CC', 'rgba(42,36,28,0.22)', 101);
   const hoseTex = makeGrimySurfaceTexture('#1E5E36', 'rgba(12,26,16,0.28)', 202);
@@ -131,26 +130,66 @@ export function createHKPropKitTemplates(textures: TextureFactory): HKPropKitTem
     ),
   };
 
-  // 2. Grooved HK White Styrofoam Fish Box (tapered body + recessed rim + packing tape & M2 stamp, min.y = 0)
+  // 2. Grooved HK White Styrofoam Fish Box — 4 weathered variants (plain dirty white, A14/鮮魚 marker, torn tape, blood spatter — ZERO M2 clone spam!)
+  const foamTex = (() => {
+    if (typeof document === 'undefined') return plasticTex;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d')!;
+    // Base dirty aged styrofoam
+    ctx.fillStyle = '#D4D0C6';
+    ctx.fillRect(0, 0, 256, 256);
+    // Foam bead grain + water grime streaks
+    let sd = 4049;
+    const rn = () => {
+      sd = (sd * 1664525 + 1013904223) >>> 0;
+      return sd / 0xffffffff;
+    };
+    for (let i = 0; i < 420; i++) {
+      ctx.fillStyle = rn() > 0.5 ? 'rgba(95,88,76,0.16)' : 'rgba(245,242,235,0.22)';
+      ctx.fillRect(rn() * 256, rn() * 256, 3 + rn() * 14, 2 + rn() * 10);
+    }
+    // Torn yellow packing tape strip
+    ctx.fillStyle = 'rgba(182,148,66,0.52)';
+    ctx.fillRect(0, 28, 210, 22);
+    // Faint handwritten black marker code on one side only
+    ctx.fillStyle = 'rgba(26,28,32,0.72)';
+    ctx.font = 'bold 34px monospace';
+    ctx.fillText('A14', 24, 132);
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText('鮮魚', 26, 174);
+    // Subtle dried dark-crimson splash smudges near base
+    for (let i = 0; i < 24; i++) {
+      ctx.fillStyle = 'rgba(72,8,10,0.42)';
+      ctx.beginPath();
+      ctx.arc(135 + rn() * 105, 165 + rn() * 82, 2 + rn() * 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tx = new THREE.CanvasTexture(c);
+    tx.colorSpace = THREE.SRGBColorSpace;
+    tx.wrapS = THREE.RepeatWrapping;
+    tx.wrapT = THREE.RepeatWrapping;
+    tx.needsUpdate = true;
+    return tx;
+  })();
+
   const foamParts: THREE.BufferGeometry[] = [];
   const fBody = new THREE.BoxGeometry(0.56, 0.29, 0.40);
-  remapUV(fBody, posterAtlas.uvMap['foam_box_m2']);
   pushPart(foamParts, fBody, 0, 0.145, 0);
   for (const sz of [-0.195, 0.195]) {
     const rim = new THREE.BoxGeometry(0.58, 0.036, 0.032);
-    remapUV(rim, posterAtlas.uvMap['foam_box_m2']);
     pushPart(foamParts, rim, 0, 0.295, sz);
   }
   for (const sx of [-0.275, 0.275]) {
     const rim = new THREE.BoxGeometry(0.032, 0.036, 0.42);
-    remapUV(rim, posterAtlas.uvMap['foam_box_m2']);
     pushPart(foamParts, rim, sx, 0.295, 0);
   }
   const foamFishBox: PropTemplate = {
     geometry: mergeAndDispose(foamParts)!,
     material: applyRisingDamp(
       new THREE.MeshStandardMaterial({
-        map: posterAtlas.map,
+        map: foamTex,
         normalMap: woodSet.normalMap,
         normalScale: new THREE.Vector2(0.28, 0.28),
         color: '#CFCAC0',
@@ -164,10 +203,8 @@ export function createHKPropKitTemplates(textures: TextureFactory): HKPropKitTem
   // 3. Tilted/Loose Styrofoam Box Lid (min.y = 0)
   const lidParts: THREE.BufferGeometry[] = [];
   const lidMain = new THREE.BoxGeometry(0.59, 0.038, 0.43);
-  remapUV(lidMain, posterAtlas.uvMap['foam_box_m2']);
   pushPart(lidParts, lidMain, 0, 0.019, 0);
   const lidLip = new THREE.BoxGeometry(0.52, 0.022, 0.36);
-  remapUV(lidLip, posterAtlas.uvMap['foam_box_m2']);
   pushPart(lidParts, lidLip, 0, 0.044, 0);
   const foamBoxLid: PropTemplate = {
     geometry: mergeAndDispose(lidParts)!,

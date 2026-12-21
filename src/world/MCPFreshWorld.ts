@@ -22,6 +22,7 @@ import { applyRisingDamp } from '../shaders/RisingDampMaterial';
 import { OrganicStockSystem } from './OrganicStockSystem';
 import { Phase1VisualUpgrade } from './Phase1VisualUpgrade';
 import { MarketClutterEngine } from './MarketClutterEngine';
+import { MassacreSceneEngine } from './MassacreSceneEngine';
 
 export interface DynamicLightAnchor {
   id: string;
@@ -44,6 +45,7 @@ export class MCPFreshWorld {
   public readonly organicStock: OrganicStockSystem;
   public readonly phase1Upgrade: Phase1VisualUpgrade;
   public readonly clutterEngine: MarketClutterEngine;
+  public readonly massacreEngine: MassacreSceneEngine;
 
   private readonly rotatingFans: THREE.Object3D[] = [];
   private readonly lightmappedMaterials: THREE.MeshStandardMaterial[] = [];
@@ -101,6 +103,10 @@ export class MCPFreshWorld {
     // 5. Phase 3 10x-Density HK Wet Market Prop Kit + CC0 GLB Scatter Engine (650+ grounded InstancedMesh props)
     this.clutterEngine = new MarketClutterEngine(this.mapData, this.textures);
     this.root.add(this.clutterEngine.root);
+
+    // 6. Survival-Horror Crime Scene Anatomy & Massacre Layer (15 articulated 3D corpses, 80+ anatomical props, 90+ blood decals)
+    this.massacreEngine = new MassacreSceneEngine(this.mapData);
+    this.root.add(this.massacreEngine.root);
     this.root.add(this.volumetricGroup);
   }
 
@@ -1770,18 +1776,18 @@ export class MCPFreshWorld {
       metalness: 0.62,
     });
     const cageBarMat = new THREE.MeshStandardMaterial({
-      color: '#2A3035',
-      roughness: 0.45,
-      metalness: 0.85,
+      color: '#111417',
+      roughness: 0.78,
+      metalness: 0.65,
     });
     const frostedJarMat = new THREE.MeshStandardMaterial({
-      color: '#FFFFFF',
-      emissive: '#FFFFFF',
-      emissiveIntensity: 1.25,
-      roughness: 0.32,
-      metalness: 0.05,
+      color: '#A8C8BE',
+      emissive: '#1D5E4A',
+      emissiveIntensity: 0.56,
+      roughness: 0.74,
+      metalness: 0.04,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.84,
     });
 
     const hoodInst = new THREE.InstancedMesh(hoodGeo, hoodMat, cageLamps.length);

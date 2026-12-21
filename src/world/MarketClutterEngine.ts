@@ -350,15 +350,17 @@ export class MarketClutterEngine {
       addClutterCard(key, 0.48, 0.38, vx, vy, vz, range(-0.4, 0.4), -0.62);
     }
 
-    // Classic HK 紅白藍膠袋 (Red-White-Blue woven nylon bags) tucked in stall corners!
+    // Classic HK 紅白藍膠袋 (Grounded 3D stuffed nylon bag volumes — ZERO upright thin floor paper sheets!)
     const rwbSpots: Array<[number, number, number]> = [
-      [15.4, 0.30, 8.2], [21.4, 0.30, 10.6], [7.25, 0.30, 7.2],
-      [25.6, 0.30, 15.2], [12.8, 0.30, 16.4], [5.4, 0.30, 19.6],
+      [15.4, 0.20, 8.2], [21.4, 0.20, 10.6], [7.25, 0.20, 7.2],
+      [25.6, 0.20, 15.2], [12.8, 0.20, 16.4], [5.4, 0.20, 19.6],
     ];
     for (const [rx, ry, rz] of rwbSpots) {
-      if (canPlaceOnFloor(rx, rz, 0.12)) {
-        addClutterCard('red_white_blue_bag', 0.56, 0.56, rx, ry, rz, range(0, Math.PI));
-        addClutterCard('red_white_blue_bag', 0.52, 0.56, rx, ry, rz, range(0, Math.PI) + Math.PI * 0.5);
+      if (canPlaceOnFloor(rx, rz, 0.14)) {
+        const bagBox = new THREE.BoxGeometry(0.46, 0.38, 0.24);
+        remapUV(bagBox, clutterAtlas.uvMap['red_white_blue_bag']);
+        organicClutterGeos.push(prepareForMerge(bagBox, new THREE.Vector3(rx, ry, rz), range(0, Math.PI), 0.08, range(-0.08, 0.08)));
+        bagBox.dispose();
       }
     }
 

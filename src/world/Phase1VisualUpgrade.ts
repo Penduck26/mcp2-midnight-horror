@@ -538,28 +538,37 @@ export class Phase1VisualUpgrade {
   }
 
   /**
-   * 5. Target 09: Razor-Sharp Ochre-Yellow Volumetric Light Shaft slicing out of the ajar
-   *    restroom door slit across the wet checkered floor and drainage channel.
+   * 5. Target 09: Soft GLSL Fresnel Volumetric Beam Shader slicing out of the ajar
+   *    restroom door slit (feathered edges + view-angle Fresnel + drifting dust motes — ZERO hard plastic sheet!).
    */
   private buildSharpRestroomOchreLightSlit(): void {
     const slitVert = /* glsl */ `
 varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vViewDirW;
 void main() {
   vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vNormalW = normalize(mat3(modelMatrix) * normal);
+  vViewDirW = normalize(cameraPosition - wp.xyz);
+  gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
     const slitFrag = /* glsl */ `
 uniform float uTime;
 varying vec2 vUv;
+varying vec3 vNormalW;
+varying vec3 vViewDirW;
 void main() {
-  // vUv.y = 1 at door slit origin -> 0 at far floor edge
-  float along = smoothstep(0.0, 0.92, vUv.y);
-  // Crisp sharp doorway-slit edges horizontally
-  float across = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
-  // Subtle floating dust motes illuminated inside the beam
-  float dust = 0.86 + 0.14 * sin(vUv.y * 28.0 - uTime * 0.75) * cos(vUv.x * 16.0 + uTime * 0.45);
-  float alpha = along * along * across * dust * 0.52;
-  vec3 col = mix(vec3(0.86, 0.58, 0.14), vec3(1.0, 0.86, 0.42), along);
+  // Smooth Gaussian-like attenuation along length & across width (eliminates hard rectangular edges!)
+  float along = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+  float cx = (vUv.x - 0.5) * 2.0;
+  float across = exp(-cx * cx * 4.2) * smoothstep(1.0, 0.72, abs(cx));
+  // View-angle Fresnel fade so oblique planes dissolve smoothly in air
+  float fresnel = pow(abs(dot(normalize(vNormalW), normalize(vViewDirW))), 1.45);
+  // Subtle drifting airborne dust motes
+  float dust = 0.80 + 0.20 * sin(vUv.y * 22.0 - uTime * 0.55) * cos(vUv.x * 14.0 + uTime * 0.38);
+  float alpha = along * across * fresnel * dust * 0.26;
+  vec3 col = mix(vec3(0.72, 0.48, 0.14), vec3(0.96, 0.78, 0.34), vUv.y);
   gl_FragColor = vec4(col, alpha);
 }`;
     const slitMat = new THREE.ShaderMaterial({
@@ -572,18 +581,18 @@ void main() {
       side: THREE.DoubleSide,
     });
 
-    // Crossed vertical/angled light-shaft fins slicing from door crack (13.48, y=0.05..2.15, z=19.12) across corridor
-    const shaftGeo = new THREE.PlaneGeometry(0.46, 2.85);
+    // Soft feathered volumetric air shaft from ajar restroom doorway
+    const shaftGeo = new THREE.PlaneGeometry(0.68, 2.75);
     const shaftA = new THREE.Mesh(shaftGeo, slitMat);
-    shaftA.position.set(12.62, 1.05, 19.65);
-    shaftA.rotation.set(0.22, -0.62, 0.74);
+    shaftA.position.set(12.68, 1.08, 19.62);
+    shaftA.rotation.set(0.20, -0.62, 0.72);
     shaftA.renderOrder = 11;
 
-    // Ground-projected razor-sharp ochre slash across wet floor tiles & drain grate (Target 09)
-    const floorSlashGeo = new THREE.PlaneGeometry(0.62, 3.10);
+    // Soft ground-projected warm ochre glow across wet tiles & drain grate
+    const floorSlashGeo = new THREE.PlaneGeometry(0.92, 2.85);
     floorSlashGeo.rotateX(-Math.PI / 2);
     const floorSlash = new THREE.Mesh(floorSlashGeo, slitMat);
-    floorSlash.position.set(12.35, 0.015, 20.12);
+    floorSlash.position.set(12.42, 0.014, 20.08);
     floorSlash.rotation.y = 0.62;
     floorSlash.renderOrder = 4;
 

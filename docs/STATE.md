@@ -112,5 +112,17 @@
 | 私隱與相對路徑核查 | `git status` 與 staged 清單確認零個人相片、零 `scratch/`（包括驗樓拼圖）；`vite.config.ts` 保持 `base: './'`，`GLTFLoader` 使用 `./assets/models/cc0_*.glb` 相對路徑相容 GitHub Pages `/mcp2-midnight-horror/` 子路徑 |
 | 停機狀態 | **`SUCCESS`** |
 
+---
+
+## 9. 終極精修 ＋ 虛構 3D 生存恐怖兇案現場佈景大升級（2026-12-21，`SUCCESS`）
+
+| 項目 | 實作成果 |
+| :--- | :--- |
+| 5 大殘留破綻根治 | 1. **無面透明紙板人清零：** [anomalies.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/game/anomalies.ts) 移除 2D 透明人影，重造 100% 實體不透明 3D 雕塑兜帽暗影屠夫（啞黑濕膠衣＋血污圍裙＋雙手垂拎滴血斬骨刀）。<br>2. **硬邊黃光片與籠燈重造：** [Phase1VisualUpgrade.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/Phase1VisualUpgrade.ts) 升級 `Soft Fresnel GLSL Volumetric Beam Shader`（視角 Fresnel 邊緣柔化＋高斯衰減＋微塵噪聲）；[MCPFreshWorld.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/MCPFreshWorld.ts) 籠燈改啞黑金屬護籠＋柔和綠光磨砂燈膽（去爆白粉紅）。<br>3. **填滿空檔口：** `Zone 3` 燒味玻璃櫃與 `Zone 2` 昔日空檯全面填入 3D 伏檯／吊鉤屍體、斷頭、內臟盤與血泊。<br>4. **破除 `M2` 複製箱與直立薄片：** [HKMarketPropKit.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/HKMarketPropKit.ts) 改用多變體做舊發泡膠貼圖（無字／`A14 鮮魚`／撕膠紙／暗紅血漬）；[MarketClutterEngine.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/MarketClutterEngine.ts) 將地面直立紅白藍紙片改為貼地 3D 實心袋體。<br>5. **血泊與接觸陰影：** 全場屍體與殘肢底部加配 `ContactShadow` 接地陰影與高光鏡面血泊（`roughness: 0.04`）。 |
+| 真 3D 解剖級恐怖佈景系統（100% 本地程序化，零生圖 API） | • 新增 [CrimeSceneAnatomyKit.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/CrimeSceneAnatomyKit.ts)：程序化濕血肉／內臟（`clearcoat: 0.95–1.0`、`roughness: 0.04–0.12`）／蒼白屍皮／白骨／血池／噴濺血花／五指滑落血手印 PBR 材質，共 **4 款關節雕塑 3D 完整／開膛屍體**（伏地拖血屍、靠牆開膛露白骨肋骨與 3D `TubeGeometry` 腸臟坐屍、伏檯垂手屍、鐵鉤倒吊血屍）＋ **9 款 3D 殘肢斷頭內臟模板**（3 款死人頭、斷臂爪手、雨靴斷腿、3D 盤繞腸臟團、心肝內臟堆、肋骨脊椎骨塊、血肉碎塊）。<br>• 新增 [MassacreSceneEngine.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/MassacreSceneEngine.ts)：於 Zone 1–6 全場鋪設 **15 具 3D 完整屍體**、**90+ 件 `InstancedMesh` 斷頭／殘肢／腸臟／白骨**、**100+ 處鏡面血泊、牆面動脈噴濺血花與五指血手印**（不阻礙走廊通行）。 |
+| 驗證與建置 | • `npx tsc --noEmit`：**0 Errors**<br>• `npm test`：**4 份測試檔 24/24 PASS**（含擴充版 [sceneIntegrity.test.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/__tests__/sceneIntegrity.test.ts) 零 stderr 警告）<br>• `npm run build`：**`dist/` = `9,214,678 bytes`（8.79 MiB，遠低於 13.5 MiB 上限）**<br>• 預估總 Draw Calls：**~120–138**（`<= 160`）；動態 PointLight：`<= 6` |
+| 私隱與直推部署 | 確認 `git status` 零個人相片與零 `scratch/`，直接 Commit 並 Push 至 `main` 觸發 GitHub Pages 自動部署 |
+
+
 
 
