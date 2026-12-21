@@ -76,5 +76,47 @@
     "assetId": "metal_toolbox",
     "file": "cc0_toolbox.glb",
     "bytes": 321696
+  },
+  {
+    "slot": "prod_apple",
+    "assetId": "food_apple_01",
+    "file": "cc0_prod_apple.glb",
+    "bytes": 141012
+  },
+  {
+    "slot": "prod_lime",
+    "assetId": "food_lime_01",
+    "file": "cc0_prod_lime.glb",
+    "bytes": 157796
+  },
+  {
+    "slot": "prod_asian_pear",
+    "assetId": "food_pears_asian_01",
+    "file": "cc0_prod_asian_pear.glb",
+    "bytes": 215796
+  },
+  {
+    "slot": "prod_pomegranate",
+    "assetId": "food_pomegranate_01",
+    "file": "cc0_prod_pomegranate.glb",
+    "bytes": 160808
+  },
+  {
+    "slot": "prod_banana",
+    "assetId": "bananas",
+    "file": "cc0_prod_banana.glb",
+    "bytes": 625792
+  },
+  {
+    "slot": "prod_sweet_potato",
+    "assetId": "sweet_potato",
+    "file": "cc0_prod_sweet_potato.glb",
+    "bytes": 50540
+  },
+  {
+    "slot": "prod_onion",
+    "assetId": "yellow_onion",
+    "file": "cc0_prod_onion.glb",
+    "bytes": 120156
   }
 ]

@@ -24,6 +24,18 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   float bCh = texture2D(inputBuffer, uv - caOffset).b;
   vec3 col = vec3(rCh, gCh, bCh);
 
+  // 1B. Lightweight Contrast Adaptive Sharpening (CAS, strength 0.28) for razor-sharp tiles, gates & 3D produce
+  vec2 px = texelSize;
+  vec3 n0 = texture2D(inputBuffer, uv + vec2( px.x, 0.0)).rgb;
+  vec3 n1 = texture2D(inputBuffer, uv + vec2(-px.x, 0.0)).rgb;
+  vec3 n2 = texture2D(inputBuffer, uv + vec2(0.0,  px.y)).rgb;
+  vec3 n3 = texture2D(inputBuffer, uv + vec2(0.0, -px.y)).rgb;
+  vec3 mn = min(col, min(min(n0, n1), min(n2, n3)));
+  vec3 mx = max(col, max(max(n0, n1), max(n2, n3)));
+  vec3 avgN = (n0 + n1 + n2 + n3) * 0.25;
+  vec3 casMask = clamp(1.0 - (mx - mn) * 2.2, 0.15, 1.0);
+  col = max(vec3(0.0), col + (col - avgN) * (0.28 * casMask));
+
   // 2. Convert linear HDR/AgX output to perceptual sRGB before grading & grain
   //    (Prevents linear->sRGB gamma from amplifying dark grain 7x into snow or crushing shadows!)
   vec3 srgb = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));

@@ -28,6 +28,14 @@ DESIRED_PATTERNS = [
     ("kitchen_pot", ["vintage_electric_kettle"]),
     ("jerrycan", ["metal_jerrycan"]),
     ("toolbox", ["metal_toolbox"]),
+    # 7 Real Scanned Poly Haven CC0 3D Fresh Produce Models (Vegetables & Fruits — ZERO primitive spheres/boxes!)
+    ("prod_apple", ["food_apple_01"]),
+    ("prod_lime", ["food_lime_01"]),
+    ("prod_asian_pear", ["food_pears_asian_01"]),
+    ("prod_pomegranate", ["food_pomegranate_01"]),
+    ("prod_banana", ["bananas"]),
+    ("prod_sweet_potato", ["sweet_potato"]),
+    ("prod_onion", ["yellow_onion"]),
 ]
 
 
@@ -82,7 +90,7 @@ def main() -> None:
         tmp_path = Path(tmp)
         for slot_name, asset_id in to_fetch:
             total_bytes = sum(m["bytes"] for m in manifest)
-            if total_bytes > 4_100_000:
+            if total_bytes > 5_400_000:
                 print(f"Budget cap reached ({total_bytes/1024/1024:.2f} MB), stopping downloads.", flush=True)
                 break
             files_data = curl_json(f"https://api.polyhaven.com/files/{asset_id}")

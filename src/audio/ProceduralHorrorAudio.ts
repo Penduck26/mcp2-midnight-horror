@@ -201,9 +201,74 @@ export class ProceduralHorrorAudio {
     osc.stop(now + 0.09);
   }
 
+  private rainSource: AudioBufferSourceNode | null = null;
+  private rainFilter: BiquadFilterNode | null = null;
+  private rainGain: GainNode | null = null;
+  private nextThunderAt = 14.0;
+
+  public playRelayClick(): void {
+    if (this.muted || !this.ctx || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1850;
+    bp.Q.value = 4.2;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.09, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+    src.connect(bp).connect(g).connect(this.ctx.destination);
+    src.start(now);
+    src.stop(now + 0.035);
+  }
+
+  public updateStormAmbience(windStrength: number, elapsedSec: number): void {
+    if (!this.ctx || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime;
+    // Start looping muffled exterior rain noise once unlocked
+    if (!this.rainSource) {
+      this.rainSource = this.ctx.createBufferSource();
+      this.rainSource.buffer = this.noiseBuffer;
+      this.rainSource.loop = true;
+      this.rainFilter = this.ctx.createBiquadFilter();
+      this.rainFilter.type = 'lowpass';
+      this.rainFilter.frequency.value = 460;
+      this.rainGain = this.ctx.createGain();
+      this.rainGain.gain.value = 0.0;
+      this.rainSource.connect(this.rainFilter).connect(this.rainGain).connect(this.ctx.destination);
+      this.rainSource.start(now);
+    }
+    if (this.rainGain && this.rainFilter) {
+      const targetVol = this.muted ? 0.0 : 0.022 + windStrength * 0.026;
+      const targetFreq = 380 + windStrength * 340;
+      this.rainGain.gain.setTargetAtTime(targetVol, now, 0.25);
+      this.rainFilter.frequency.setTargetAtTime(targetFreq, now, 0.25);
+    }
+
+    // Occasional distant low-frequency muffled thunder rumble (every 18-36s)
+    if (!this.muted && elapsedSec >= this.nextThunderAt) {
+      this.nextThunderAt = elapsedSec + 18.0 + Math.random() * 18.0;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(95, now);
+      lp.frequency.exponentialRampToValueAtTime(38, now + 2.4);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.14, now + 0.35);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 2.6);
+      src.connect(lp).connect(g).connect(this.ctx.destination);
+      src.start(now);
+      src.stop(now + 2.7);
+    }
+  }
+
   public dispose(): void {
     try {
       this.fanOsc?.stop();
+      this.rainSource?.stop();
       void this.ctx?.close();
     } catch {
       // ignore

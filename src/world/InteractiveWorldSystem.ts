@@ -148,7 +148,7 @@ export class InteractiveWorldSystem {
       { x: 23.4, z: 9.2, kind: 'aframe', col: '#C49A18' },
       { x: 21.8, z: 10.1, kind: 'bucket', col: '#1E5892' },
       { x: 20.4, z: 9.2, kind: 'can' },
-      { x: 18.8, z: 10.2, kind: 'lid' },
+      { x: 16.4, z: 8.6, kind: 'lid' },
       { x: 17.2, z: 8.9, kind: 'can' },
       { x: 15.8, z: 9.6, kind: 'bucket', col: '#266B3A' },
       { x: 21.2, z: 12.9, kind: 'can' },

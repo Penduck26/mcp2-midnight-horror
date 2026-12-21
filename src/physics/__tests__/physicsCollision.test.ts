@@ -211,5 +211,49 @@ describe('cannon-es Rigid-Body Physics, Wall-Snap & 4-Corner Countertop Lock', (
     expect(living.getBallastBrightness('zone6_green_cage')).toBeGreaterThanOrEqual(0);
     expect(living.getBallastBrightness('zone6_green_cage')).toBeLessThanOrEqual(1.1);
   });
+
+  it('ANTI-PRIMITIVE & STORM POLISH: zero exterior ConeGeometry, >= 150 real 3D produce, 3000 GPU rain streaks, and ElectricalHorrorDirector blackouts + green/red shift', async () => {
+    const tex = buildMockTextures();
+    const { ExteriorNightStreet3D } = await import('../../world/ExteriorNightStreet3D');
+    const { ExteriorStormSystem } = await import('../../world/ExteriorStormSystem');
+    const { ElectricalHorrorDirector } = await import('../../world/ElectricalHorrorDirector');
+    const { ProduceStockSystem } = await import('../../world/ProduceStockSystem');
+
+    // 1. ZERO raw ConeGeometry streetlamp triangles in ExteriorNightStreet3D
+    const street = new ExteriorNightStreet3D(mapData, tex);
+    let coneCount = 0;
+    street.root.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.type === 'ConeGeometry') {
+        coneCount++;
+      }
+    });
+    expect(coneCount, 'ExteriorNightStreet3D must NOT use raw ConeGeometry!').toBe(0);
+
+    // 2. ExteriorStormSystem: 3,000 GPU rain streaks step cleanly
+    const storm = new ExteriorStormSystem(mapData, street.lampHeadPositions);
+    expect(storm.streakCount).toBe(3000);
+    for (let f = 0; f < 60; f++) {
+      storm.update(f / 60);
+    }
+    expect(storm.currentWindStrength).toBeGreaterThan(0);
+
+    // 3. ElectricalHorrorDirector: verifies blackout (intensityMult === 0) and green/red shift trigger over 25s
+    const elec = new ElectricalHorrorDirector();
+    let sawBlackout = false;
+    let sawRedShift = false;
+    for (let f = 0; f < 1500; f++) {
+      elec.update(1 / 60, f / 60);
+      const z6 = elec.getZoneModulation('zone6_utility_forbidden');
+      if (z6.intensityMult === 0) sawBlackout = true;
+      if (z6.overrideColor && z6.overrideColor.r > 0.7 && z6.overrideColor.g < 0.2) sawRedShift = true;
+    }
+    expect(sawBlackout, 'ElectricalHorrorDirector must trigger real zone blackouts').toBe(true);
+    expect(sawRedShift, 'ElectricalHorrorDirector must trigger green->red anomaly color shifts').toBe(true);
+
+    // 4. ProduceStockSystem: >= 150 real 3D scanned produce instances across Zone 2 & Zone 5
+    const produce = new ProduceStockSystem(mapData);
+    expect(produce.placements.length).toBeGreaterThanOrEqual(150);
+  });
 });
+
 

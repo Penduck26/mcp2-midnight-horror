@@ -27,6 +27,9 @@ import { AtmosphereFX } from './AtmosphereFX';
 import { PerimeterWindowFacade } from './PerimeterWindowFacade';
 import { ExteriorNightStreet3D } from './ExteriorNightStreet3D';
 import { LivingMarketPhenomena } from './LivingMarketPhenomena';
+import { ExteriorStormSystem } from './ExteriorStormSystem';
+import { ElectricalHorrorDirector } from './ElectricalHorrorDirector';
+import { ProduceStockSystem } from './ProduceStockSystem';
 
 export interface DynamicLightAnchor {
   id: string;
@@ -54,6 +57,9 @@ export class MCPFreshWorld {
   public readonly perimeterFacade: PerimeterWindowFacade;
   public readonly exteriorStreet: ExteriorNightStreet3D;
   public readonly livingPhenomena: LivingMarketPhenomena;
+  public readonly stormSystem: ExteriorStormSystem;
+  public readonly electricalDirector: ElectricalHorrorDirector;
+  public readonly produceStock: ProduceStockSystem;
 
   private readonly rotatingFans: THREE.Object3D[] = [];
   private readonly lightmappedMaterials: THREE.MeshStandardMaterial[] = [];
@@ -80,6 +86,11 @@ export class MCPFreshWorld {
   constructor(mapData: MCPFreshMapData, textures: TextureFactory) {
     this.mapData = mapData;
     this.textures = textures;
+
+    // 0. Initialize LivingMarketPhenomena & ElectricalHorrorDirector FIRST so CCTV screens & lights bind cleanly!
+    this.livingPhenomena = new LivingMarketPhenomena();
+    this.root.add(this.livingPhenomena.root);
+    this.electricalDirector = new ElectricalHorrorDirector();
 
     // 1. Build static BVH collider strictly from map blocks (100% unchanged walkability & collision topology!)
     const { width, depth, ceilingHeight } = mapData.meta.dimensions;
@@ -108,37 +119,26 @@ export class MCPFreshWorld {
     this.phase1Upgrade = new Phase1VisualUpgrade(this.mapData, this.textures);
     this.root.add(this.phase1Upgrade.root);
 
-    // 5. 10x-Density HK Wet Market Prop Kit + 18 CC0 GLB Scatter Engine (1,000+ grounded InstancedMesh props)
+    // 5. 10x-Density HK Wet Market Prop Kit + Pure Wet-Market CC0 GLB Scatter Engine + 216 Real 3D Produce!
     this.clutterEngine = new MarketClutterEngine(this.mapData, this.textures);
     this.root.add(this.clutterEngine.root);
+    this.produceStock = new ProduceStockSystem(this.mapData);
+    this.root.add(this.produceStock.root);
 
-    // 6. Interactive Physics (42 kickables), 11 Operable Mechanisms, 5 Diegetic Clues & AtmosphereFX
+    // 6. Interactive Physics (48 cannon-es rigid bodies), 11 Operable Mechanisms, 5 Diegetic Clues & AtmosphereFX
     this.interactive = new InteractiveWorldSystem(this.mapData, this.textures);
     this.root.add(this.interactive.root);
     this.atmosphere = new AtmosphereFX();
     this.root.add(this.atmosphere.root);
     this.root.add(this.volumetricGroup);
 
-    // 7. Perimeter Grimy Wet Glass + Rusted 3D Perforated Gates + True 3D HK Late-Night Streetscape
+    // 7. Perimeter Grimy Wet Glass + Rusted 3D Perforated Gates + True 3D HK Night Street + 3,000-Streak GPU Storm Rain
     this.perimeterFacade = new PerimeterWindowFacade(this.mapData, this.textures);
     this.root.add(this.perimeterFacade.root);
     this.exteriorStreet = new ExteriorNightStreet3D(this.mapData, this.textures);
     this.root.add(this.exteriorStreet.root);
-
-    // 8. Living Market Phenomena (GLSL CCTV snow/tear, aging ballast flicker, 16 drips, seepage, cold mist)
-    this.livingPhenomena = new LivingMarketPhenomena();
-    this.root.add(this.livingPhenomena.root);
-    const cctvPlaneGeo = new THREE.PlaneGeometry(0.96, 0.56);
-    for (const tx of [16.95, 18.10, 19.25]) {
-      const scrF = new THREE.Mesh(cctvPlaneGeo, this.livingPhenomena.cctvMaterial);
-      scrF.name = `cctv_live_screen_n_${tx}`;
-      scrF.position.set(tx, 2.75, 9.57);
-      const scrB = new THREE.Mesh(cctvPlaneGeo, this.livingPhenomena.cctvMaterial);
-      scrB.name = `cctv_live_screen_s_${tx}`;
-      scrB.position.set(tx, 2.75, 9.43);
-      scrB.rotation.y = Math.PI;
-      this.root.add(scrF, scrB);
-    }
+    this.stormSystem = new ExteriorStormSystem(this.mapData, this.exteriorStreet.lampHeadPositions);
+    this.root.add(this.stormSystem.root);
 
     // 9. Enable real-time flashlight shadow receiving/casting on opaque architectural walls & counters
     this.root.traverse((obj) => {
@@ -1367,6 +1367,7 @@ export class MCPFreshWorld {
     const tclCenter = new THREE.Vector3(18.1, 3.16, 9.5);
     const tclKeys = ['tcl_screen_1', 'tcl_screen_2', 'tcl_screen_3'];
     addHousingBox(4.75, 0.065, 0.065, new THREE.Vector3(tclCenter.x, tclCenter.y + 0.08, tclCenter.z - 0.04), 0.28);
+    const liveCctvGeo = new THREE.PlaneGeometry(1.34, 0.74);
     tclKeys.forEach((k, i) => {
       const offset = (i - 1) * 1.58;
       const angle = 0.28 + (i - 1) * -0.08;
@@ -1376,6 +1377,16 @@ export class MCPFreshWorld {
         tclCenter.z - offset * Math.sin(0.28)
       );
       buildCommercialMonitor(1.44, 0.84, mPos, angle, k, true);
+      // Lock live GLSL CCTV snow/tear screen strictly flush inside the TV bezel (0.046m front face!)
+      const tvGroup = new THREE.Group();
+      tvGroup.name = `tcl_tv_bezel_${i}`;
+      tvGroup.position.copy(mPos);
+      tvGroup.rotation.y = angle;
+      const liveScr = new THREE.Mesh(liveCctvGeo, this.livingPhenomena.cctvMaterial);
+      liveScr.name = `cctv_live_screen_${i}`;
+      liveScr.position.set(0, 0, 0.046);
+      tvGroup.add(liveScr);
+      this.root.add(tvGroup);
     });
 
     // === POSTERS, PRICE BOARDS & FLOORPLAN LIGHTBOX ===
@@ -2018,7 +2029,7 @@ export class MCPFreshWorld {
     railGeos.push(prepareForMerge(passTray, new THREE.Vector3(mgmtX + 0.38, 1.00, mgmtZ - 0.04)));
     passTray.dispose();
 
-    // Vertical-Fluted Frosted Obscure Glass Panes with Soft Warm Interior Desk-Lamp Glow!
+    // Eerie Semi-Transparent Grimy Frosted Glass (emissiveIntensity <= 0.08 — ZERO pink/white blowout!)
     const frostedUV = utilAtlas.uvMap['frosted_glass'];
     const frostedGeo = new THREE.PlaneGeometry(1.22, 1.18);
     remapUV(frostedGeo, frostedUV);
@@ -2027,15 +2038,49 @@ export class MCPFreshWorld {
       normalMap: utilAtlas.normalMap,
       normalScale: new THREE.Vector2(1.1, 1.1),
       roughnessMap: utilAtlas.ormMap,
-      emissive: new THREE.Color('#C88428'), // Soft warm-amber interior desk lamp behind frosted glass!
-      emissiveIntensity: 0.42,
-      roughness: 0.46,
+      color: '#5C645A',
+      emissive: new THREE.Color('#2E3A26'),
+      emissiveIntensity: 0.06,
+      roughness: 0.52,
       metalness: 0.08,
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false,
     });
     const frostedWindow = new THREE.Mesh(frostedGeo, frostedMat);
+    frostedWindow.name = 'mgmt_office_window';
     frostedWindow.position.set(mgmtX + 0.38, 1.64, mgmtZ - 0.015);
     frostedWindow.rotation.y = Math.PI;
     this.root.add(frostedWindow);
+
+    // Dark 3D Management Office Interior Alcove visible dimly behind the frosted glass!
+    const darkOfficeMat = new THREE.MeshStandardMaterial({
+      color: '#101412',
+      roughness: 0.92,
+      metalness: 0.1,
+    });
+    const officeDesk = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.72, 0.52), darkOfficeMat);
+    officeDesk.position.set(mgmtX + 0.38, 0.92, mgmtZ + 0.45);
+    const officeCabinet = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.32, 0.44), darkOfficeMat);
+    officeCabinet.position.set(mgmtX + 0.88, 1.32, mgmtZ + 0.72);
+    const crtMonitor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.30, 0.32), darkOfficeMat);
+    crtMonitor.position.set(mgmtX + 0.30, 1.43, mgmtZ + 0.46);
+    const crtScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.28, 0.21),
+      new THREE.MeshBasicMaterial({ color: '#1F6E42' })
+    );
+    crtScreen.position.set(mgmtX + 0.30, 1.43, mgmtZ + 0.295);
+    crtScreen.rotation.y = Math.PI;
+    this.root.add(officeDesk, officeCabinet, crtMonitor, crtScreen);
+
+    // Crooked broken aluminum Venetian blind slats inside the window
+    const blindMat = new THREE.MeshStandardMaterial({ color: '#383C36', roughness: 0.65, metalness: 0.35 });
+    for (let s = 0; s < 7; s++) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.022, 0.03), blindMat);
+      slat.position.set(mgmtX + 0.38, 2.12 - s * 0.14, mgmtZ + 0.04);
+      slat.rotation.z = s === 3 || s === 5 ? 0.09 : -0.02;
+      this.root.add(slat);
+    }
 
     // -----------------------------------------------------------------
     // ZONE 6: Ajar Restroom Doorways Leaking Ochre-Yellow Light + Recessed Fire-Rated Emergency Exit!
@@ -2315,6 +2360,7 @@ export class MCPFreshWorld {
     this.atmosphere.setEnabled(enabled);
     this.perimeterFacade.setHighQuality(enabled);
     this.livingPhenomena.setHighQuality(enabled);
+    this.stormSystem.setEnabled(enabled);
     for (const h of this.wetFloorHandles) {
       h.uniforms.uPuddleStrength.value = enabled ? 1.0 : 0.45;
     }
@@ -2332,7 +2378,10 @@ export class MCPFreshWorld {
     this.lastElapsed = elapsedSec;
 
     this.perimeterFacade.update(elapsedSec);
+    this.exteriorStreet.update(elapsedSec);
+    this.stormSystem.update(elapsedSec);
     this.livingPhenomena.update(dt, elapsedSec, playerPos);
+    this.electricalDirector.update(dt, elapsedSec);
 
     // 1. Rank nearest light anchors for the 6 pooled PointLights AND the 8 Wet-Floor Puddle Reflection Emitters!
     const ranked = this.lightAnchors
@@ -2350,28 +2399,28 @@ export class MCPFreshWorld {
         continue;
       }
       const { anchor } = item;
+      const elecMod = this.electricalDirector.getZoneModulation(anchor.zoneId);
       pl.position.copy(anchor.position);
-      pl.color.copy(anchor.color);
+      pl.color.copy(elecMod.overrideColor ?? anchor.color);
       pl.distance = anchor.distance;
       pl.decay = anchor.decay;
 
-      let mult = 1.0;
+      let mult = elecMod.intensityMult;
       if (anchor.flickerMode === 'tcl_glitch') {
         const phase = elapsedSec % 24;
         if (phase > 23.4) {
-          mult = 0.68 + 0.32 * Math.sin(elapsedSec * 55);
+          mult *= 0.68 + 0.32 * Math.sin(elapsedSec * 55);
         }
       } else if (anchor.flickerMode === 'pink_hum') {
-        mult = 0.94 + 0.06 * Math.sin(elapsedSec * 11.5);
+        mult *= 0.94 + 0.06 * Math.sin(elapsedSec * 11.5);
       } else if (anchor.flickerMode === 'subtle_ballast') {
-        // Real aging ballast state machine (STEADY -> MICRO_DIP -> ARC_STROBE -> RANDOM_OFF -> IGNITION_FLUTTER)
         const chId =
           anchor.zoneId === 'zone6_utility_forbidden'
             ? 'zone6_green_cage'
             : anchor.zoneId === 'zone3_roast_cooked'
             ? 'zone3_cooked_5panel'
             : 'zone5_alley_tube';
-        mult = this.livingPhenomena.getBallastBrightness(chId);
+        mult *= this.livingPhenomena.getBallastBrightness(chId);
       }
 
       const dist = Math.sqrt(item.distSq);

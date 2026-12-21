@@ -535,6 +535,7 @@ export class GameEngine {
 
       this.world.update(elapsed, this.player.footPosition, cluesFound);
       this.world.interactive.update(dt, elapsed, this.player.footPosition, this.procAudio);
+      this.procAudio.updateStormAmbience(this.world.stormSystem.currentWindStrength, elapsed);
       this.anomalies.update(
         dt,
         elapsed,
