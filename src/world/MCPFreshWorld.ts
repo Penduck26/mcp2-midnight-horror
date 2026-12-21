@@ -22,7 +22,8 @@ import { applyRisingDamp } from '../shaders/RisingDampMaterial';
 import { OrganicStockSystem } from './OrganicStockSystem';
 import { Phase1VisualUpgrade } from './Phase1VisualUpgrade';
 import { MarketClutterEngine } from './MarketClutterEngine';
-import { MassacreSceneEngine } from './MassacreSceneEngine';
+import { InteractiveWorldSystem } from './InteractiveWorldSystem';
+import { AtmosphereFX } from './AtmosphereFX';
 
 export interface DynamicLightAnchor {
   id: string;
@@ -45,7 +46,8 @@ export class MCPFreshWorld {
   public readonly organicStock: OrganicStockSystem;
   public readonly phase1Upgrade: Phase1VisualUpgrade;
   public readonly clutterEngine: MarketClutterEngine;
-  public readonly massacreEngine: MassacreSceneEngine;
+  public readonly interactive: InteractiveWorldSystem;
+  public readonly atmosphere: AtmosphereFX;
 
   private readonly rotatingFans: THREE.Object3D[] = [];
   private readonly lightmappedMaterials: THREE.MeshStandardMaterial[] = [];
@@ -92,21 +94,23 @@ export class MCPFreshWorld {
     this.buildVolumetricLightCones();
     this.buildDynamicPointLightPool();
 
-    // 3. Hybrid True-3D Hardware + 2.5D Nano Banana 3 Wet Organic Stock + Damp Crimson Decals
+    // 3. Hybrid True-3D Hardware + 2.5D Wet Organic Stock + Subtle Drain/Block Residue
     this.organicStock = new OrganicStockSystem(this.textures, this.mapData);
     this.root.add(this.organicStock.root);
 
-    // 4. Phase 1 Wall-Snapped Orthographic Photo-PBR Facades, High-Density Ceiling, Viscous Crimson & Restroom Slit
+    // 4. Phase 1 Wall-Snapped Orthographic Photo-PBR Facades, High-Density Ceiling & Soft Volumetric Slit
     this.phase1Upgrade = new Phase1VisualUpgrade(this.mapData, this.textures);
     this.root.add(this.phase1Upgrade.root);
 
-    // 5. Phase 3 10x-Density HK Wet Market Prop Kit + CC0 GLB Scatter Engine (650+ grounded InstancedMesh props)
+    // 5. 10x-Density HK Wet Market Prop Kit + 18 CC0 GLB Scatter Engine (1,000+ grounded InstancedMesh props)
     this.clutterEngine = new MarketClutterEngine(this.mapData, this.textures);
     this.root.add(this.clutterEngine.root);
 
-    // 6. Survival-Horror Crime Scene Anatomy & Massacre Layer (15 articulated 3D corpses, 80+ anatomical props, 90+ blood decals)
-    this.massacreEngine = new MassacreSceneEngine(this.mapData);
-    this.root.add(this.massacreEngine.root);
+    // 6. Interactive Physics (42 kickables), 11 Operable Mechanisms, 5 Diegetic Clues & AtmosphereFX
+    this.interactive = new InteractiveWorldSystem(this.mapData, this.textures);
+    this.root.add(this.interactive.root);
+    this.atmosphere = new AtmosphereFX();
+    this.root.add(this.atmosphere.root);
     this.root.add(this.volumetricGroup);
   }
 
@@ -2256,6 +2260,7 @@ export class MCPFreshWorld {
     this.highQualityEffects = enabled;
     this.volumetricGroup.visible = enabled;
     this.phase1Upgrade.setHighQualityEffects(enabled);
+    this.atmosphere.setEnabled(enabled);
     for (const h of this.wetFloorHandles) {
       h.uniforms.uPuddleStrength.value = enabled ? 1.0 : 0.45;
     }

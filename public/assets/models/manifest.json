@@ -40,5 +40,71 @@
     "assetId": "bleach_bottle",
     "file": "cc0_bottle_crate.glb",
     "bytes": 98744
+  },
+  {
+    "slot": "shelf_rack",
+    "assetId": "steel_frame_shelves_01",
+    "file": "cc0_shelf_rack.glb",
+    "bytes": 103068
+  },
+  {
+    "slot": "fire_extinguisher",
+    "assetId": "korean_fire_extinguisher_01",
+    "file": "cc0_fire_extinguisher.glb",
+    "bytes": 238236
+  },
+  {
+    "slot": "trash_bin",
+    "assetId": "metal_trash_can",
+    "file": "cc0_trash_bin.glb",
+    "bytes": 344868
+  },
+  {
+    "slot": "cutting_board",
+    "assetId": "wooden_cutting_board",
+    "file": "cc0_cutting_board.glb",
+    "bytes": 74212
+  },
+  {
+    "slot": "kitchen_pot",
+    "assetId": "vintage_electric_kettle",
+    "file": "cc0_kitchen_pot.glb",
+    "bytes": 318488
+  },
+  {
+    "slot": "folding_chair",
+    "assetId": "ArmChair_01",
+    "file": "cc0_folding_chair.glb",
+    "bytes": 153864
+  },
+  {
+    "slot": "jerrycan",
+    "assetId": "metal_jerrycan",
+    "file": "cc0_jerrycan.glb",
+    "bytes": 295112
+  },
+  {
+    "slot": "toolbox",
+    "assetId": "metal_toolbox",
+    "file": "cc0_toolbox.glb",
+    "bytes": 321696
+  },
+  {
+    "slot": "industrial_lamp",
+    "assetId": "industrial_wall_lamp",
+    "file": "cc0_industrial_lamp.glb",
+    "bytes": 147424
+  },
+  {
+    "slot": "cardboard_box_2",
+    "assetId": "CheeseBox_01",
+    "file": "cc0_cardboard_box_2.glb",
+    "bytes": 42788
+  },
+  {
+    "slot": "ceramic_bowl",
+    "assetId": "carved_wooden_plate",
+    "file": "cc0_ceramic_bowl.glb",
+    "bytes": 55048
   }
 ]

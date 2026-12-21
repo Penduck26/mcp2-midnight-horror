@@ -452,10 +452,93 @@ export class MarketClutterEngine {
     );
     commitInstanced('hk_ground_debris', kit.debrisSheet.geometry, kit.debrisSheet.material, debris);
 
+    // 4B. Traditional HK Hanging Spring Scales (above fruit, veg, fish, meat & roast stalls!)
+    const scaleSpecs: TransformSpec[] = [
+      { x: 8.35, y: 2.38, z: 5.55, rotY: -Math.PI / 2 },
+      { x: 16.45, y: 2.38, z: 5.75, rotY: Math.PI / 2 },
+      { x: 20.1, y: 2.38, z: 11.75, rotY: 0 },
+      { x: 11.55, y: 2.38, z: 12.85, rotY: Math.PI / 2 },
+      { x: 6.95, y: 2.38, z: 12.95, rotY: Math.PI / 2 },
+      { x: 5.15, y: 2.38, z: 10.95, rotY: Math.PI },
+      { x: 25.35, y: 2.38, z: 12.95, rotY: -Math.PI / 2 },
+      { x: 27.15, y: 2.38, z: 10.25, rotY: Math.PI },
+    ];
+    commitInstanced('hk_hanging_scales', kit.hangingScale.geometry, kit.hangingScale.material, scaleSpecs);
+
+    // 4C. Stacked Translucent Takeaway Containers & Commercial Stainless Soup Pots
+    //     (Completely fills Zone 3 roast glass showcase, cooked-food counters & Zone 2 stall countertops!)
+    const takeawaySpecs: TransformSpec[] = [
+      { x: 25.42, y: 0.99, z: 11.85, rotY: 0.15, scale: 1.0 },
+      { x: 25.44, y: 0.99, z: 12.75, rotY: -0.22, scale: 1.05 },
+      { x: 25.40, y: 0.99, z: 13.45, rotY: 0.35, scale: 0.96 },
+      { x: 25.43, y: 0.99, z: 14.12, rotY: -0.1, scale: 1.02 },
+      { x: 26.25, y: 0.99, z: 10.18, rotY: 0.25, scale: 1.0 },
+      { x: 27.15, y: 0.99, z: 10.16, rotY: -0.3, scale: 1.06 },
+      { x: 28.05, y: 0.99, z: 10.18, rotY: 0.12, scale: 0.95 },
+      { x: 16.34, y: 1.00, z: 5.35, rotY: 0.4, scale: 1.0 },
+      { x: 16.34, y: 1.00, z: 6.15, rotY: -0.2, scale: 1.04 },
+      { x: 19.65, y: 0.96, z: 11.78, rotY: 0.18, scale: 1.0 },
+      { x: 20.55, y: 0.96, z: 11.78, rotY: -0.25, scale: 0.98 },
+      { x: 31.45, y: 1.00, z: 12.65, rotY: 0.1, scale: 1.08 },
+      { x: 31.45, y: 1.00, z: 13.85, rotY: -0.15, scale: 1.02 },
+      { x: 11.46, y: 1.02, z: 11.65, rotY: 0.2, scale: 0.95 },
+    ];
+    commitInstanced('hk_takeaway_stacks', kit.takeawayStack.geometry, kit.takeawayStack.material, takeawaySpecs);
+
+    const potSpecs: TransformSpec[] = [
+      { x: 25.44, y: 0.99, z: 13.10, rotY: 0.3, scale: 1.0 },
+      { x: 25.44, y: 0.99, z: 13.88, rotY: 1.1, scale: 0.88 },
+      { x: 26.75, y: 0.99, z: 10.16, rotY: -0.4, scale: 0.95 },
+      { x: 31.45, y: 1.00, z: 13.25, rotY: 0.6, scale: 1.08 },
+      { x: 31.45, y: 1.00, z: 14.35, rotY: 1.4, scale: 0.96 },
+      { x: 16.34, y: 1.00, z: 6.55, rotY: 0.2, scale: 0.92 },
+      { x: 20.25, y: 0.96, z: 11.76, rotY: -0.8, scale: 0.90 },
+      { x: 11.46, y: 1.02, z: 14.22, rotY: 0.5, scale: 0.86 },
+    ];
+    commitInstanced('hk_soup_pots', kit.soupPot.geometry, kit.soupPot.material, potSpecs);
+
+    // 4D. 140+ Aged Oil / Water / Rust Floor Patina Decals breaking repeating tile patterns across Zones 1-6!
+    const grimeSpecs: TransformSpec[] = [];
+    for (let i = 0; i < 145; i++) {
+      const gx = range(1.2, 31.4);
+      const gz = range(1.2, 21.8);
+      if (!isInsideAnyBlock(gx, gz, 0.04)) {
+        grimeSpecs.push({ x: gx, y: 0, z: gz, rotY: range(0, Math.PI * 2), scale: range(0.65, 1.55) });
+      }
+    }
+    commitInstanced('hk_floor_grime_decals', kit.grimeDecal.geometry, kit.grimeDecal.material, grimeSpecs);
+
+    // 4E. Grounding Contact Shadows (1 single Draw Call InstancedMesh grounding all floor props!)
+    const shadowSpecs: TransformSpec[] = [];
+    for (const s of [...crates, ...foams, ...stools, ...buckets, ...trucks]) {
+      if (s.y <= 0.05) {
+        shadowSpecs.push({ x: s.x, y: 0.003, z: s.z, rotY: s.rotY, scale: (s.scale ?? 1.0) * 0.82 });
+      }
+    }
+    if (shadowSpecs.length > 0) {
+      const shGeo = new THREE.PlaneGeometry(0.76, 0.76);
+      shGeo.rotateX(-Math.PI / 2);
+      const shInst = new THREE.InstancedMesh(shGeo, kit.contactShadow, shadowSpecs.length);
+      shInst.name = 'hk_contact_shadows';
+      shInst.renderOrder = 1;
+      shadowSpecs.forEach((s, i) => {
+        dummy.position.set(s.x, s.y, s.z);
+        dummy.rotation.set(0, s.rotY, 0);
+        const sc = s.scale ?? 1.0;
+        dummy.scale.set(sc, 1, sc);
+        dummy.updateMatrix();
+        shInst.setMatrixAt(i, dummy.matrix);
+      });
+      shInst.instanceMatrix.needsUpdate = true;
+      this.totalInstancedProps += shadowSpecs.length;
+      this.root.add(shInst);
+    }
+
     // -------------------------------------------------------------------------
-    // 5. ASYNC LOAD 7 REAL POLY HAVEN CC0 GLB HERO PROPS INTO KEY MARKET CORNERS
+    // 5. ASYNC LOAD ALL 18 REAL SCANNED POLY HAVEN CC0 GLB HERO PROPS ACROSS ZONES 1-6
     // -------------------------------------------------------------------------
     const rawCC0Placements: CC0Placement[] = [
+      // Original 7 CC0 models
       { slot: 'crate', x: 29.8, y: 0, z: 7.4, rotY: 0.3, scale: 0.85 },
       { slot: 'crate', x: 16.0, y: 0, z: 10.6, rotY: -0.2, scale: 0.85 },
       { slot: 'crate', x: 24.2, y: 0, z: 14.8, rotY: 0.6, scale: 0.85 },
@@ -476,6 +559,31 @@ export class MarketClutterEngine {
       { slot: 'bottle_crate', x: 11.5, y: 1.02, z: 14.3, rotY: 0.4, scale: 1.0 },
       { slot: 'bottle_crate', x: 5.3, y: 1.02, z: 11.2, rotY: -0.5, scale: 1.0 },
       { slot: 'bottle_crate', x: 11.2, y: 0.88, z: 15.18, rotY: 0.2, scale: 1.0 },
+      // 11 Newly downloaded Poly Haven CC0 models
+      { slot: 'shelf_rack', x: 28.8, y: 0, z: 3.4, rotY: 0.0, scale: 0.85 },
+      { slot: 'shelf_rack', x: 24.8, y: 0, z: 15.6, rotY: Math.PI / 2, scale: 0.85 },
+      { slot: 'fire_extinguisher', x: 27.9, y: 0, z: 5.4, rotY: 0.5, scale: 0.95 },
+      { slot: 'fire_extinguisher', x: 13.2, y: 0, z: 19.1, rotY: -0.4, scale: 0.95 },
+      { slot: 'fire_extinguisher', x: 1.6, y: 0, z: 21.1, rotY: 1.2, scale: 0.95 },
+      { slot: 'trash_bin', x: 22.8, y: 0, z: 8.2, rotY: 0.3, scale: 0.88 },
+      { slot: 'trash_bin', x: 13.0, y: 0, z: 16.2, rotY: -0.6, scale: 0.88 },
+      { slot: 'trash_bin', x: 26.2, y: 0, z: 14.6, rotY: 1.1, scale: 0.88 },
+      { slot: 'cutting_board', x: 25.38, y: 1.01, z: 12.45, rotY: 0.12, scale: 1.1 },
+      { slot: 'cutting_board', x: 16.34, y: 1.01, z: 5.85, rotY: -0.2, scale: 1.05 },
+      { slot: 'kitchen_pot', x: 25.40, y: 1.01, z: 13.65, rotY: 0.5, scale: 0.95 },
+      { slot: 'kitchen_pot', x: 27.65, y: 1.01, z: 10.16, rotY: -0.3, scale: 0.95 },
+      { slot: 'folding_chair', x: 28.2, y: 0, z: 7.8, rotY: 0.8, scale: 0.85 },
+      { slot: 'folding_chair', x: 14.2, y: 0, z: 7.4, rotY: -0.5, scale: 0.85 },
+      { slot: 'jerrycan', x: 13.4, y: 0, z: 17.6, rotY: 0.4, scale: 0.92 },
+      { slot: 'jerrycan', x: 4.2, y: 0, z: 19.6, rotY: -0.8, scale: 0.92 },
+      { slot: 'toolbox', x: 12.8, y: 0, z: 18.6, rotY: 0.2, scale: 0.95 },
+      { slot: 'toolbox', x: 29.4, y: 0, z: 4.2, rotY: -0.4, scale: 0.95 },
+      { slot: 'industrial_lamp', x: 13.4, y: 2.35, z: 17.4, rotY: -Math.PI / 2, scale: 0.9 },
+      { slot: 'industrial_lamp', x: 11.8, y: 2.35, z: 15.1, rotY: 0, scale: 0.9 },
+      { slot: 'cardboard_box_2', x: 19.8, y: 0.97, z: 11.78, rotY: 0.15, scale: 0.95 },
+      { slot: 'cardboard_box_2', x: 8.42, y: 0.56, z: 6.25, rotY: -0.25, scale: 0.9 },
+      { slot: 'ceramic_bowl', x: 25.40, y: 1.01, z: 12.15, rotY: 0.4, scale: 1.0 },
+      { slot: 'ceramic_bowl', x: 26.85, y: 1.01, z: 10.18, rotY: -0.2, scale: 1.0 },
     ];
     const cc0Placements = rawCC0Placements.filter((c) => c.y > 0.1 || canPlaceOnFloor(c.x, c.z, 0.14));
 

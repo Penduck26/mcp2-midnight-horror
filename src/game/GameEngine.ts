@@ -18,6 +18,7 @@ import { HUDManager } from '../ui/HUDManager';
 import { M102_POS, MarketDirector, type DirectorEvent } from './marketDirector';
 import { MarketAnomalySystem } from './anomalies';
 import { MarketAudioEngine } from './audioEngine';
+import { ProceduralHorrorAudio } from '../audio/ProceduralHorrorAudio';
 
 export interface DebugCameraShot {
   id: string;
@@ -67,6 +68,7 @@ export class GameEngine {
   private readonly director: MarketDirector;
   private readonly player: PlayerController;
   private readonly audio: MarketAudioEngine;
+  private readonly procAudio: ProceduralHorrorAudio;
   private readonly hud: HUDManager;
 
   private highQuality = true;
@@ -148,8 +150,9 @@ export class GameEngine {
     );
     this.composer.addPass(mergedEffectPass);
 
-    // 5. Pure Web Audio HRTF Spatial Acoustics Engine + Dual Controls + Flat 1404 HUD
+    // 5. Pure Web Audio HRTF Spatial Acoustics Engine + Procedural Horror SFX + Dual Controls + Flat 1404 HUD
     this.audio = new MarketAudioEngine();
+    this.procAudio = new ProceduralHorrorAudio();
 
     this.player = new PlayerController(
       this.camera,
@@ -175,6 +178,7 @@ export class GameEngine {
       onStartGame: () => {
         // Unlock mobile Web Audio Context synchronously on "開始遊戲" tap
         this.audio.unlock();
+        this.procAudio.unlock();
         this.player.resetToSpawn();
         this.player.setSuspended(false);
         this.hud.setSubtitle(this.director.getSubtitleZh());
@@ -184,7 +188,11 @@ export class GameEngine {
       },
       onToggleQuality: () => this.toggleQualityMode(),
       onGetQuality: () => this.highQuality,
-      onToggleMute: () => this.audio.toggleMute(),
+      onToggleMute: () => {
+        const m = this.audio.toggleMute();
+        this.procAudio.setMuted(m);
+        return m;
+      },
       onGetMuted: () => this.audio.isMuted(),
       onSetSensitivity: (val) => this.player.setLookSensitivity(val),
       onGetSensitivity: () => this.player.getLookSensitivity(),
@@ -252,8 +260,19 @@ export class GameEngine {
   }
 
   private handleInteract(): void {
+    if (this.hud.isOverlayOpen()) return;
     const item = this.player.activeInteractable;
-    if (!item || this.hud.isOverlayOpen()) return;
+    if (!item) {
+      const envHit = this.world.interactive.tryInteract(this.player.footPosition, this.procAudio);
+      if (envHit) {
+        if (envHit.title) {
+          this.hud.showNoteModal(envHit.title, envHit.message, this.discoveredDigits);
+        } else {
+          this.hud.showToast(envHit.message);
+        }
+      }
+      return;
+    }
     this.audio.playClick();
 
     if (item.type === 'inspect_map') {
@@ -491,6 +510,7 @@ export class GameEngine {
       }
 
       this.world.update(elapsed, this.player.footPosition, cluesFound);
+      this.world.interactive.update(dt, elapsed, this.player.footPosition, this.procAudio);
       this.anomalies.update(
         dt,
         elapsed,
@@ -501,6 +521,14 @@ export class GameEngine {
 
       // Sync Web Audio HRTF 3D Listener to Three.js camera
       this.camera.getWorldDirection(this.camForwardScratch);
+      this.world.atmosphere.update(
+        dt,
+        elapsed,
+        this.camera.position,
+        this.camForwardScratch,
+        this.player.flashlightOn,
+        (dripPos) => this.procAudio.playWaterDrip(dripPos, this.camera.position)
+      );
       this.audio.updateListener(
         this.camera.position,
         this.camForwardScratch,

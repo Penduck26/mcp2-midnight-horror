@@ -222,118 +222,44 @@ export class MarketAnomalySystem {
   }
 
   private buildRaincoatFigure(textures: TextureFactory): void {
-    // 100% solid opaque 3D sculpted hooded midnight butcher (ZERO transparent 2D cutout holes!)
+    // Pure environmental psychological horror anchor (zero humanoid figures, zero 2D cutouts):
+    // When Phase 2 triggers in 日豐豆品 alley, an empty hanging steel meat-hook & overturned market bucket
+    // violently sway/roll on their own beneath a flickering fluorescent tube — pure unmanned P.T. dread!
     const steelSet = textures.getStainlessSteelSet();
-    const darkRubberMat = new THREE.MeshStandardMaterial({
+    const steelMat = new THREE.MeshStandardMaterial({
       map: steelSet.map,
       normalMap: steelSet.normalMap,
-      normalScale: new THREE.Vector2(0.45, 0.45),
-      color: '#111316',
-      roughness: 0.88,
-      metalness: 0.06,
+      color: '#6C7278',
+      roughness: 0.36,
+      metalness: 0.86,
     });
-    const wetApronMat = new THREE.MeshStandardMaterial({
+    const bucketMat = new THREE.MeshStandardMaterial({
       map: steelSet.map,
-      normalMap: steelSet.normalMap,
-      normalScale: new THREE.Vector2(0.65, 0.65),
-      color: '#1E0D0E', // Damp dark blood-soaked matte rubber butcher apron
-      roughness: 0.34,
+      color: '#7E1E22',
+      roughness: 0.48,
       metalness: 0.08,
     });
-    const pitchFaceMat = new THREE.MeshStandardMaterial({
-      color: '#040507',
-      roughness: 0.98,
-      metalness: 0.0,
-    });
-    const cleaverMat = new THREE.MeshStandardMaterial({
-      map: steelSet.map,
-      normalMap: steelSet.normalMap,
-      color: '#9BA2A8',
-      roughness: 0.24,
-      metalness: 0.90,
-    });
-    const bloodTipMat = new THREE.MeshStandardMaterial({
-      color: '#4E0406',
-      roughness: 0.06,
-      metalness: 0.12,
-    });
 
-    const bodyGroup = new THREE.Group();
-    bodyGroup.userData.isSolid3DButcher = true;
+    const anomalyRig = new THREE.Group();
+    anomalyRig.name = 'environmental_alley_anomaly';
 
-    // Sculpted draped raincoat torso & flared lower coat (LatheGeometry with organic folds)
-    const coatPts = [
-      new THREE.Vector2(0.32, 0.24),
-      new THREE.Vector2(0.28, 0.62),
-      new THREE.Vector2(0.24, 1.02),
-      new THREE.Vector2(0.27, 1.36),
-      new THREE.Vector2(0.21, 1.48),
-      new THREE.Vector2(0.11, 1.54),
-    ];
-    const coatGeo = new THREE.LatheGeometry(coatPts, 14);
-    const cPos = coatGeo.getAttribute('position');
-    for (let i = 0; i < cPos.count; i++) {
-      const x = cPos.getX(i);
-      const y = cPos.getY(i);
-      const z = cPos.getZ(i);
-      const ang = Math.atan2(z, x);
-      const fold = 1.0 + 0.06 * Math.sin(ang * 5.0 + y * 3.0);
-      cPos.setXYZ(i, x * 1.08 * fold, y, z * 0.78 * fold);
-    }
-    coatGeo.computeVertexNormals();
-    bodyGroup.add(new THREE.Mesh(coatGeo, darkRubberMat));
+    // Unmanned empty heavy steel chain + S-hook swaying ominously from ceiling beam
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1.05, 6), steelMat);
+    chain.position.set(0, 2.35, 0);
+    anomalyRig.add(chain);
 
-    // Wet dark rubber butcher apron front shield
-    const apronGeo = new THREE.CylinderGeometry(0.21, 0.25, 1.06, 12, 1, false, -Math.PI * 0.42, Math.PI * 0.84);
-    const apronMesh = new THREE.Mesh(apronGeo, wetApronMat);
-    apronMesh.position.set(0, 0.92, 0.04);
-    bodyGroup.add(apronMesh);
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.009, 6, 12, Math.PI * 1.45), steelMat);
+    hook.position.set(0, 1.80, 0);
+    anomalyRig.add(hook);
 
-    // Solid opaque hunched hood + recessed pitch-black face core (zero transparency!)
-    const hoodGeo = new THREE.SphereGeometry(0.165, 14, 12);
-    hoodGeo.scale(0.95, 1.18, 1.12);
-    const hoodMesh = new THREE.Mesh(hoodGeo, darkRubberMat);
-    hoodMesh.position.set(0, 1.65, -0.02);
-    hoodMesh.rotation.x = 0.22;
-    bodyGroup.add(hoodMesh);
+    // Overturned plastic market bucket rolling slowly across the wet floor tiles
+    const rollingBucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.125, 0.30, 14), bucketMat);
+    rollingBucket.position.set(0.12, 0.145, 0);
+    rollingBucket.rotation.z = Math.PI * 0.5;
+    rollingBucket.rotation.y = 0.35;
+    anomalyRig.add(rollingBucket);
 
-    const faceCore = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 10), pitchFaceMat);
-    faceCore.position.set(0, 1.62, 0.06);
-    bodyGroup.add(faceCore);
-
-    // Heavy wet rubber boots + trouser legs grounded at y = 0
-    for (const sx of [-0.11, 0.11]) {
-      const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.072, 0.42, 10), darkRubberMat);
-      boot.position.set(sx, 0.21, 0.0);
-      bodyGroup.add(boot);
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.22), darkRubberMat);
-      foot.position.set(sx, 0.04, 0.05);
-      bodyGroup.add(foot);
-    }
-
-    // Broad drooping arms (left arm hanging heavy, right arm clutching bloodstained butcher cleaver)
-    const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.56, 6, 10), darkRubberMat);
-    leftArm.position.set(-0.27, 1.12, 0.03);
-    leftArm.rotation.z = 0.14;
-    bodyGroup.add(leftArm);
-
-    const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.56, 6, 10), darkRubberMat);
-    rightArm.position.set(0.27, 1.10, 0.06);
-    rightArm.rotation.set(-0.16, 0, -0.12);
-    bodyGroup.add(rightArm);
-
-    // 3D Stainless Butcher Cleaver with glistening blood-dipped blade edge in right hand
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.26, 0.11), cleaverMat);
-    blade.position.set(0.30, 0.66, 0.16);
-    blade.rotation.x = 0.28;
-    bodyGroup.add(blade);
-
-    const bloodEdge = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.13, 0.055), bloodTipMat);
-    bloodEdge.position.set(0.30, 0.58, 0.19);
-    bloodEdge.rotation.x = 0.28;
-    bodyGroup.add(bloodEdge);
-
-    this.raincoatGroup.add(bodyGroup);
+    this.raincoatGroup.add(anomalyRig);
   }
 
   private buildRedFloorArrowRoute(uvRect: UVRect): void {

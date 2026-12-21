@@ -22,6 +22,11 @@ export interface HKPropKitTemplates {
   priceSignStand: PropTemplate;
   pvcCurtainStrip: PropTemplate;
   debrisSheet: PropTemplate;
+  hangingScale: PropTemplate;
+  takeawayStack: PropTemplate;
+  soupPot: PropTemplate;
+  grimeDecal: PropTemplate;
+  contactShadow: THREE.MeshBasicMaterial;
 }
 
 /**
@@ -383,6 +388,135 @@ export function createHKPropKitTemplates(textures: TextureFactory): HKPropKitTem
     }),
   };
 
+  // 13. Traditional HK Suspended Stainless Spring Scale (3 thin chains + concave stainless pan + round dial!)
+  const scaleParts: THREE.BufferGeometry[] = [];
+  pushPart(scaleParts, new THREE.CylinderGeometry(0.11, 0.11, 0.045, 14), 0, -0.22, 0, 0, Math.PI / 2, 0);
+  pushPart(scaleParts, new THREE.CylinderGeometry(0.18, 0.14, 0.042, 16), 0, -0.78, 0);
+  for (let c = 0; c < 3; c++) {
+    const a = (c / 3) * Math.PI * 2;
+    pushPart(
+      scaleParts,
+      new THREE.CylinderGeometry(0.004, 0.004, 0.56, 5),
+      Math.cos(a) * 0.08,
+      -0.50,
+      Math.sin(a) * 0.08,
+      0,
+      Math.sin(a) * 0.16,
+      -Math.cos(a) * 0.16
+    );
+  }
+  const hangingScale: PropTemplate = {
+    geometry: mergeAndDispose(scaleParts)!,
+    material: new THREE.MeshStandardMaterial({
+      map: steelSet.map,
+      normalMap: steelSet.normalMap,
+      roughnessMap: steelSet.ormMap,
+      color: '#9BA4AC',
+      roughness: 0.30,
+      metalness: 0.88,
+    }),
+  };
+
+  // 14. Stacked Translucent HK Takeaway Plastic Containers (fills Zone 3 roast/cooked-food counters!)
+  const taParts: THREE.BufferGeometry[] = [];
+  for (let lv = 0; lv < 4; lv++) {
+    pushPart(taParts, new THREE.BoxGeometry(0.18, 0.052, 0.13), (lv % 2) * 0.005, 0.026 + lv * 0.054, 0, lv * 0.06);
+  }
+  const takeawayStack: PropTemplate = {
+    geometry: mergeAndDispose(taParts)!,
+    material: new THREE.MeshStandardMaterial({
+      map: plasticTex,
+      color: '#DCDAD2',
+      roughness: 0.34,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.86,
+    }),
+  };
+
+  // 15. Commercial Insulated Stainless Soup / Brine Pot with Lid & Side Handles (Zone 3 roast/cooked food!)
+  const potParts: THREE.BufferGeometry[] = [];
+  pushPart(potParts, new THREE.CylinderGeometry(0.17, 0.16, 0.34, 14), 0, 0.17, 0);
+  pushPart(potParts, new THREE.CylinderGeometry(0.18, 0.18, 0.024, 14), 0, 0.345, 0);
+  pushPart(potParts, new THREE.TorusGeometry(0.032, 0.007, 5, 10, Math.PI), 0, 0.36, 0);
+  for (const sx of [-0.18, 0.18]) {
+    pushPart(potParts, new THREE.TorusGeometry(0.035, 0.007, 5, 10), sx, 0.25, 0, Math.PI / 2);
+  }
+  const soupPot: PropTemplate = {
+    geometry: mergeAndDispose(potParts)!,
+    material: new THREE.MeshStandardMaterial({
+      map: steelSet.map,
+      normalMap: steelSet.normalMap,
+      roughnessMap: steelSet.ormMap,
+      color: '#A2AAB2',
+      roughness: 0.28,
+      metalness: 0.90,
+    }),
+  };
+
+  // 16. Aged Oil / Water / Rust Floor & Stall Grime Patina Decal (breaks tile repetition across 120+ spots!)
+  const grimeTex = (() => {
+    if (typeof document === 'undefined') return plasticTex;
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    ctx.clearRect(0, 0, 128, 128);
+    const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 58);
+    g.addColorStop(0.0, 'rgba(22, 18, 14, 0.58)');
+    g.addColorStop(0.55, 'rgba(34, 26, 18, 0.32)');
+    g.addColorStop(1.0, 'rgba(20, 16, 12, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+    return t;
+  })();
+  const grimeGeo = new THREE.PlaneGeometry(1.15, 1.15);
+  grimeGeo.rotateX(-Math.PI / 2);
+  grimeGeo.translate(0, 0.004, 0);
+  const grimeDecal: PropTemplate = {
+    geometry: grimeGeo,
+    material: new THREE.MeshStandardMaterial({
+      map: grimeTex,
+      roughness: 0.22,
+      metalness: 0.06,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    }),
+  };
+
+  // 17. Soft Radial Grounding Contact Shadow Material (1 Draw Call InstancedMesh grounding all floor props!)
+  const shadowTex = (() => {
+    if (typeof document === 'undefined') return plasticTex;
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d')!;
+    ctx.clearRect(0, 0, 64, 64);
+    const g = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+    g.addColorStop(0.0, 'rgba(3, 5, 8, 0.74)');
+    g.addColorStop(0.62, 'rgba(3, 5, 8, 0.30)');
+    g.addColorStop(1.0, 'rgba(3, 5, 8, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c);
+    t.needsUpdate = true;
+    return t;
+  })();
+  const contactShadow = new THREE.MeshBasicMaterial({
+    map: shadowTex,
+    transparent: true,
+    opacity: 0.80,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+
   return {
     plasticCrate,
     foamFishBox,
@@ -396,11 +530,36 @@ export function createHKPropKitTemplates(textures: TextureFactory): HKPropKitTem
     priceSignStand,
     pvcCurtainStrip,
     debrisSheet,
+    hangingScale,
+    takeawayStack,
+    soupPot,
+    grimeDecal,
+    contactShadow,
   };
 }
 
+export type CC0SlotName =
+  | 'crate'
+  | 'bucket'
+  | 'cardboard_box'
+  | 'stool'
+  | 'barrel'
+  | 'broom_mop'
+  | 'bottle_crate'
+  | 'shelf_rack'
+  | 'fire_extinguisher'
+  | 'trash_bin'
+  | 'cutting_board'
+  | 'kitchen_pot'
+  | 'folding_chair'
+  | 'jerrycan'
+  | 'toolbox'
+  | 'industrial_lamp'
+  | 'cardboard_box_2'
+  | 'ceramic_bowl';
+
 export interface CC0Placement {
-  slot: 'crate' | 'bucket' | 'cardboard_box' | 'stool' | 'barrel' | 'broom_mop' | 'bottle_crate';
+  slot: CC0SlotName;
   x: number;
   y: number;
   z: number;
@@ -409,7 +568,7 @@ export interface CC0Placement {
 }
 
 /**
- * Loads the 7 real CC0 Poly Haven GLB models from `public/assets/models/cc0_*.glb`
+ * Loads all 18 real CC0 Poly Haven GLB models from `public/assets/models/cc0_*.glb`
  * and grounds every instance cleanly via `Box3.min.y` (graceful no-op in headless/test environments).
  */
 export function loadCC0MarketGLBs(parent: THREE.Group, placements: CC0Placement[]): void {
@@ -429,7 +588,6 @@ export function loadCC0MarketGLBs(parent: THREE.Group, placements: CC0Placement[
       url,
       (gltf) => {
         const template = gltf.scene;
-        // Normalize bottom to y = 0 using Box3
         template.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(template);
         const minY = Number.isFinite(box.min.y) ? box.min.y : 0;

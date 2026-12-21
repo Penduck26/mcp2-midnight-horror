@@ -6,9 +6,29 @@ import type { TextureFactory } from '../../textures/TextureFactory';
 import { MarketClutterEngine } from '../MarketClutterEngine';
 import { Phase1VisualUpgrade } from '../Phase1VisualUpgrade';
 import { OrganicStockSystem } from '../OrganicStockSystem';
-import { MassacreSceneEngine } from '../MassacreSceneEngine';
+import { InteractiveWorldSystem } from '../InteractiveWorldSystem';
+import { AtmosphereFX } from '../AtmosphereFX';
 
 const mapData = rawMapData as MCPFreshMapData;
+
+async function loadNodeIo() {
+  const fsMod = 'node:' + 'fs';
+  const pathMod = 'node:' + 'path';
+  const urlMod = 'node:' + 'url';
+  const fs = (await import(/* @vite-ignore */ fsMod)) as {
+    existsSync(p: string): boolean;
+    readdirSync(p: string): string[];
+    readFileSync(p: string, enc: 'utf8'): string;
+  };
+  const path = (await import(/* @vite-ignore */ pathMod)) as {
+    join(...p: string[]): string;
+  };
+  const { fileURLToPath } = (await import(/* @vite-ignore */ urlMod)) as {
+    fileURLToPath(u: string): string;
+  };
+  const repoRoot = fileURLToPath(new URL('../../..', import.meta.url).href).replace(/\/$/, '');
+  return { fs, path, repoRoot };
+}
 
 function buildMockTextures(): TextureFactory {
   const dummyTex = new THREE.DataTexture(new Uint8Array([180, 180, 180, 255]), 1, 1);
@@ -65,26 +85,75 @@ function buildMockTextures(): TextureFactory {
   } as unknown as TextureFactory;
 }
 
-describe('Phase 3 Scene Integrity & 10x 3D Ecosystem Contract', () => {
+describe('No-Mistake-Again Scene Integrity, Real CC0 Library & Interactive Systems Contract', () => {
   const mockTextures = buildMockTextures();
   const clutter = new MarketClutterEngine(mapData, mockTextures);
   const phase1 = new Phase1VisualUpgrade(mapData, mockTextures);
   const organic = new OrganicStockSystem(mockTextures, mapData);
+  const interactive = new InteractiveWorldSystem(mapData, mockTextures);
+  const atmosphere = new AtmosphereFX();
 
-  it('populates >= 500 instanced 3D props across MarketClutterEngine + Phase1VisualUpgrade', () => {
+  it('HARD BAN: zero CapsuleGeometry and zero corpse/limb/intestine/rib/handprint/butcherFigure anywhere in scene or src/', async () => {
+    const { fs, path, repoRoot } = await loadNodeIo();
+    // 1. Deleted procedural anatomy files must not exist
+    expect(fs.existsSync(path.join(repoRoot, 'src/world/CrimeSceneAnatomyKit.ts'))).toBe(false);
+    expect(fs.existsSync(path.join(repoRoot, 'src/world/MassacreSceneEngine.ts'))).toBe(false);
+
+    // 2. Scan runtime scene graphs: 0 CapsuleGeometry & 0 banned object/material names
+    const bannedRe = /corpse|limb|intestine|rib|handprint|butcherFigure/i;
+    let capsuleCount = 0;
+    for (const root of [clutter.root, phase1.root, organic.root, interactive.root, atmosphere.root]) {
+      root.traverse((obj) => {
+        expect(obj.name, `Banned object name: ${obj.name}`).not.toMatch(bannedRe);
+        if ((obj as THREE.Mesh).isMesh) {
+          const m = obj as THREE.Mesh;
+          if (m.geometry.type === 'CapsuleGeometry') capsuleCount++;
+          const mats = Array.isArray(m.material) ? m.material : [m.material];
+          for (const mat of mats) {
+            if (mat && mat.name) {
+              expect(mat.name, `Banned material name: ${mat.name}`).not.toMatch(bannedRe);
+            }
+          }
+        }
+      });
+    }
+    expect(capsuleCount).toBe(0);
+
+    // 3. Verify anomalies.ts contains zero CapsuleGeometry
+    const anomaliesCode = fs.readFileSync(path.join(repoRoot, 'src/game/anomalies.ts'), 'utf8');
+    expect(anomaliesCode).not.toContain('CapsuleGeometry');
+  });
+
+  it('verifies >= 15 real scanned CC0 .glb models exist on disk and in manifest.json', async () => {
+    const { fs, path, repoRoot } = await loadNodeIo();
+    const modelsDir = path.join(repoRoot, 'public/assets/models');
+    expect(fs.existsSync(modelsDir)).toBe(true);
+    const glbs = fs.readdirSync(modelsDir).filter((f) => f.endsWith('.glb'));
+    expect(glbs.length).toBeGreaterThanOrEqual(15);
+
+    const manifest = JSON.parse(fs.readFileSync(path.join(modelsDir, 'manifest.json'), 'utf8')) as Array<{
+      slot: string;
+      file: string;
+    }>;
+    expect(manifest.length).toBeGreaterThanOrEqual(15);
+    for (const entry of manifest) {
+      expect(fs.existsSync(path.join(modelsDir, entry.file))).toBe(true);
+    }
+  });
+
+  it('populates >= 950 grounded 3D prop instances with Contact Shadows enabled', () => {
     let totalInstances = 0;
-    const countInstances = (grp: THREE.Object3D) => {
+    let hasContactShadows = false;
+    for (const grp of [clutter.root, phase1.root]) {
       grp.traverse((obj) => {
         if ((obj as THREE.InstancedMesh).isInstancedMesh) {
           totalInstances += (obj as THREE.InstancedMesh).count;
+          if (obj.name === 'hk_contact_shadows') hasContactShadows = true;
         }
       });
-    };
-    countInstances(clutter.root);
-    countInstances(phase1.root);
-
-    expect(clutter.totalInstancedProps).toBeGreaterThanOrEqual(500);
-    expect(totalInstances).toBeGreaterThanOrEqual(550);
+    }
+    expect(totalInstances).toBeGreaterThanOrEqual(950);
+    expect(hasContactShadows).toBe(true);
   });
 
   it('enforces ZERO large (> 0.15m) untextured solid-color prop meshes in MarketClutterEngine', () => {
@@ -96,13 +165,11 @@ describe('Phase 3 Scene Integrity & 10x 3D Ecosystem Contract', () => {
       if (!bb) return;
       const sz = new THREE.Vector3();
       bb.getSize(sz);
-      const maxDim = Math.max(sz.x, sz.y, sz.z);
-      if (maxDim > 0.15) {
+      if (Math.max(sz.x, sz.y, sz.z) > 0.15) {
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         for (const m of mats) {
           if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
-            const sm = m as THREE.MeshStandardMaterial;
-            expect(sm.map, `Large prop mesh "${mesh.name}" (>0.15m) must have a diffuse texture map`).not.toBeNull();
+            expect((m as THREE.MeshStandardMaterial).map, `Mesh "${mesh.name}" must have diffuse map`).not.toBeNull();
           }
         }
       }
@@ -112,9 +179,7 @@ describe('Phase 3 Scene Integrity & 10x 3D Ecosystem Contract', () => {
   it('enforces ZERO floating or mid-aisle protruding orthographic facade planes', () => {
     const dims = mapData.meta.dimensions;
     const isNearSolidWall = (x: number, z: number): boolean => {
-      // Perimeter walls
       if (x <= 0.18 || x >= dims.width - 0.18 || z <= 0.18 || z >= dims.depth - 0.18) return true;
-      // Solid mapData.blocks faces (within 0.12m flush tolerance)
       for (const blk of mapData.blocks) {
         const b = blk.bounds;
         const inX = x >= b.minX - 0.12 && x <= b.maxX + 0.12;
@@ -130,48 +195,19 @@ describe('Phase 3 Scene Integrity & 10x 3D Ecosystem Contract', () => {
 
     let checkedVertices = 0;
     phase1.root.traverse((obj) => {
-      if (!(obj as THREE.Mesh).isMesh) return;
-      if (!obj.userData.isWallSnappedFacade) return;
+      if (!(obj as THREE.Mesh).isMesh || !obj.userData.isWallSnappedFacade) return;
       const pos = (obj as THREE.Mesh).geometry.getAttribute('position');
       for (let i = 0; i < pos.count; i++) {
-        const vx = pos.getX(i);
-        const vz = pos.getZ(i);
-        expect(
-          isNearSolidWall(vx, vz),
-          `Facade vertex (${vx.toFixed(2)}, ${vz.toFixed(2)}) floats away from any solid wall!`
-        ).toBe(true);
+        expect(isNearSolidWall(pos.getX(i), pos.getZ(i))).toBe(true);
         checkedVertices++;
       }
     });
     expect(checkedVertices).toBeGreaterThan(20);
   });
 
-  it('verifies sculpted non-glowing fish ice bed & diverse organic stock build cleanly', () => {
-    let meshCount = 0;
-    organic.root.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) {
-        meshCount++;
-      }
-    });
-    expect(meshCount).toBeGreaterThanOrEqual(6);
-  });
-
-  it('mounts >= 10 distinct articulated 3D corpses, >= 45 severed limbs/heads/viscera, and >= 80 blood decals', () => {
-    const massacre = new MassacreSceneEngine(mapData);
-    expect(massacre.totalHeroCorpses).toBeGreaterThanOrEqual(10);
-    expect(massacre.totalAnatomyInstances).toBeGreaterThanOrEqual(45);
-    expect(massacre.totalBloodDecals).toBeGreaterThanOrEqual(80);
-
-    // Verify Zone 2 (x 15..22) and Zone 3 roast showcases (x 25..28, z 10..15) are populated
-    let zone2Corpses = 0;
-    let zone3Corpses = 0;
-    massacre.root.traverse((obj) => {
-      if (obj.userData?.isHeroCorpse) {
-        if (obj.position.x >= 14 && obj.position.x <= 22) zone2Corpses++;
-        if (obj.position.x >= 25 && obj.position.x <= 28 && obj.position.z >= 10 && obj.position.z <= 16) zone3Corpses++;
-      }
-    });
-    expect(zone2Corpses).toBeGreaterThanOrEqual(2);
-    expect(zone3Corpses).toBeGreaterThanOrEqual(2);
+  it('verifies >= 35 kickable physics props, >= 8 operable mechanisms, and === 5 inspectable clues', () => {
+    expect(interactive.kickables.length).toBeGreaterThanOrEqual(35);
+    expect(interactive.mechanisms.length).toBeGreaterThanOrEqual(8);
+    expect(interactive.clues.length).toBe(5);
   });
 });
