@@ -13,6 +13,7 @@
     "bake:lightmaps": "esbuild scripts/bakeLightmaps.ts --bundle --platform=node --format=esm --outfile=/tmp/bakeLightmaps.mjs && node /tmp/bakeLightmaps.mjs"
   },
   "dependencies": {
+    "cannon-es": "^0.20.0",
     "postprocessing": "^6.36.7",
     "three": "^0.175.0",
     "three-mesh-bvh": "^0.9.0"

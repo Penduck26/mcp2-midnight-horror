@@ -3,12 +3,18 @@ import type { MCPFreshMapData } from '../types/map';
 import type { TextureFactory } from '../textures/TextureFactory';
 import type { ProceduralHorrorAudio } from '../audio/ProceduralHorrorAudio';
 import { mergeAndDispose, prepareForMerge } from './GeometryUtils';
+import {
+  MarketPhysicsWorld,
+  snapWallPropToSolidWall,
+  type DynamicPropEntry,
+} from '../physics/MarketPhysicsWorld';
 
 export interface KickableProp {
   id: string;
   mesh: THREE.Object3D;
   instMesh: THREE.InstancedMesh;
   instIdx: number;
+  physicsEntry: DynamicPropEntry;
   pos: THREE.Vector3;
   vel: THREE.Vector3;
   rotY: number;
@@ -49,14 +55,16 @@ export interface HangingSwingProp {
 }
 
 /**
- * Interactive Wet-Market Physics, Operable Mechanisms & Diegetic 3D Clues:
- * - 42 kickable/knockable physical props batched into 4 InstancedMeshes (saves 38 draw calls!)
- * - Brush-past swinging hanging red lamps & spring scales
- * - 11 operable real market mechanisms (3 breaker boxes, 2 exhaust fans, 4 liftable foam lids, 2 rattling shutters)
- * - 5 diegetic 3D inspectable HK market clues (soaked ledger, 01:44 AM patrol log, torn notice, cold-room keytag, receipt)
+ * Interactive Wet-Market Physics (`cannon-es` 3D Rigid Bodies), Operable Mechanisms & Diegetic 3D Clues:
+ * - 48 real cannon-es dynamic rigid-body props (buckets, crates, stools, A-frames, cans, lids) with
+ *   realistic mass, 3D tumbling, wall/counter bounce, inter-prop collisions, 60-frame pre-settle & 3D audio
+ * - All wall-mounted breaker boxes & exhaust fans ray-snapped flush to solid architectural walls (<= 0.005m)
+ * - Brush-past swinging hanging red lamps
+ * - 11 operable real market mechanisms & 5 grounded diegetic 3D inspectable HK market clues
  */
 export class InteractiveWorldSystem {
   public readonly root = new THREE.Group();
+  public readonly physics: MarketPhysicsWorld;
   public readonly kickables: KickableProp[] = [];
   public readonly mechanisms: MarketMechanism[] = [];
   public readonly clues: InspectableClue[] = [];
@@ -65,14 +73,13 @@ export class InteractiveWorldSystem {
   public breakerBlackoutTimer = 0;
   private exhaustFansRunning = true;
   private readonly fanBlades: THREE.Object3D[] = [];
-  private readonly mapData: MCPFreshMapData;
   private readonly lastPlayerPos = new THREE.Vector3();
   private readonly playerVel = new THREE.Vector3();
   private readonly kickDummy = new THREE.Object3D();
 
   constructor(mapData: MCPFreshMapData, textures: TextureFactory) {
-    this.mapData = mapData;
     this.root.name = 'InteractiveWorldSystem';
+    this.physics = new MarketPhysicsWorld(mapData);
 
     const steelSet = textures.getStainlessSteelSet();
     const woodSet = textures.getButcherOakWoodSet();
@@ -108,28 +115,27 @@ export class InteractiveWorldSystem {
     });
 
     // -------------------------------------------------------------------------
-    // 1. 42 KICKABLE / KNOCKABLE PHYSICAL MARKET PROPS (buckets, A-frame signs,
-    //    empty cans, loose foam lids, stools, crates — grounded at y = 0!)
+    // 1. 48 REAL CANNON-ES DYNAMIC RIGID-BODY MARKET PROPS
+    //    (Center-origin geometries so cannon-es Box COM matches mesh origin 1:1!)
     // -------------------------------------------------------------------------
     const bucketGeo = new THREE.CylinderGeometry(0.155, 0.12, 0.29, 12);
-    bucketGeo.translate(0, 0.145, 0);
     const canGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.12, 10);
-    canGeo.translate(0, 0.06, 0);
-    const lidGeo = new THREE.BoxGeometry(0.54, 0.035, 0.38);
-    lidGeo.translate(0, 0.018, 0);
+    const lidGeo = new THREE.BoxGeometry(0.54, 0.036, 0.38);
+    const crateGeo = new THREE.BoxGeometry(0.46, 0.28, 0.34);
+    const stoolGeo = new THREE.CylinderGeometry(0.15, 0.17, 0.44, 10);
     const signParts: THREE.BufferGeometry[] = [];
-    const sA = new THREE.BoxGeometry(0.32, 0.62, 0.024);
-    signParts.push(prepareForMerge(sA, new THREE.Vector3(0, 0.30, 0.09), 0, -0.22));
+    const sA = new THREE.BoxGeometry(0.32, 0.60, 0.024);
+    signParts.push(prepareForMerge(sA, new THREE.Vector3(0, 0, 0.09), 0, -0.22));
     sA.dispose();
-    const sB = new THREE.BoxGeometry(0.32, 0.62, 0.024);
-    signParts.push(prepareForMerge(sB, new THREE.Vector3(0, 0.30, -0.09), 0, 0.22));
+    const sB = new THREE.BoxGeometry(0.32, 0.60, 0.024);
+    signParts.push(prepareForMerge(sB, new THREE.Vector3(0, 0, -0.09), 0, 0.22));
     sB.dispose();
     const aFrameGeo = mergeAndDispose(signParts)!;
 
     const kickSpecs: Array<{
       x: number;
       z: number;
-      kind: 'bucket' | 'can' | 'lid' | 'aframe';
+      kind: 'bucket' | 'can' | 'lid' | 'aframe' | 'crate' | 'stool';
       col?: string;
     }> = [
       // Zone 1 Entrance & Aisles
@@ -180,73 +186,125 @@ export class InteractiveWorldSystem {
       { x: 4.8, z: 20.8, kind: 'can' },
       { x: 3.2, z: 21.1, kind: 'lid' },
       { x: 2.1, z: 21.6, kind: 'can' },
+      // 6 Additional dynamic crates & stools (total 48 cannon-es rigid bodies!)
+      { x: 29.0, z: 6.8, kind: 'crate', col: '#205992' },
+      { x: 22.6, z: 9.5, kind: 'stool', col: '#A0262C' },
+      { x: 24.5, z: 12.6, kind: 'crate', col: '#266B3A' },
+      { x: 12.5, z: 13.0, kind: 'stool', col: '#1F568C' },
+      { x: 7.8, z: 6.1, kind: 'crate', col: '#B88A1E' },
+      { x: 10.2, z: 20.6, kind: 'stool', col: '#A0262C' },
     ];
 
+    type DynKind = 'bucket' | 'can' | 'lid' | 'aframe' | 'crate' | 'stool';
     const bucketMat = plasticMat('#FFFFFF');
     const aframeMat = plasticMat('#C49A18');
-    const counts = {
+    const crateDynMat = plasticMat('#FFFFFF');
+    const stoolDynMat = plasticMat('#FFFFFF');
+
+    const counts: Record<DynKind, number> = {
       bucket: kickSpecs.filter((k) => k.kind === 'bucket').length,
       can: kickSpecs.filter((k) => k.kind === 'can').length,
       lid: kickSpecs.filter((k) => k.kind === 'lid').length,
       aframe: kickSpecs.filter((k) => k.kind === 'aframe').length,
+      crate: kickSpecs.filter((k) => k.kind === 'crate').length,
+      stool: kickSpecs.filter((k) => k.kind === 'stool').length,
     };
-    const instByKind: Record<'bucket' | 'can' | 'lid' | 'aframe', THREE.InstancedMesh> = {
+    const instByKind: Record<DynKind, THREE.InstancedMesh> = {
       bucket: new THREE.InstancedMesh(bucketGeo, bucketMat, Math.max(1, counts.bucket)),
       can: new THREE.InstancedMesh(canGeo, metalMat, Math.max(1, counts.can)),
       lid: new THREE.InstancedMesh(lidGeo, foamMat, Math.max(1, counts.lid)),
       aframe: new THREE.InstancedMesh(aFrameGeo, aframeMat, Math.max(1, counts.aframe)),
+      crate: new THREE.InstancedMesh(crateGeo, crateDynMat, Math.max(1, counts.crate)),
+      stool: new THREE.InstancedMesh(stoolGeo, stoolDynMat, Math.max(1, counts.stool)),
     };
     instByKind.bucket.name = 'kickable_buckets_inst';
     instByKind.can.name = 'kickable_cans_inst';
     instByKind.lid.name = 'kickable_lids_inst';
     instByKind.aframe.name = 'kickable_aframes_inst';
-    this.root.add(instByKind.bucket, instByKind.can, instByKind.lid, instByKind.aframe);
+    instByKind.crate.name = 'kickable_crates_inst';
+    instByKind.stool.name = 'kickable_stools_inst';
+    for (const im of Object.values(instByKind)) {
+      im.castShadow = true;
+      im.receiveShadow = true;
+      this.root.add(im);
+    }
 
-    const cursors = { bucket: 0, can: 0, lid: 0, aframe: 0 };
+    // Dynamic grounding contact shadows synced every frame with cannon-es rigid bodies (1 Draw Call!)
+    const dynShadowGeo = new THREE.PlaneGeometry(0.58, 0.58);
+    dynShadowGeo.rotateX(-Math.PI / 2);
+    const dynShadowMat = new THREE.MeshBasicMaterial({
+      color: '#030508',
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    const dynShadowInst = new THREE.InstancedMesh(dynShadowGeo, dynShadowMat, kickSpecs.length);
+    dynShadowInst.name = 'hk_dynamic_contact_shadows';
+    dynShadowInst.renderOrder = 1;
+    this.root.add(dynShadowInst);
+    this.physics.attachContactShadowMesh(dynShadowInst);
+
+    const cursors: Record<DynKind, number> = { bucket: 0, can: 0, lid: 0, aframe: 0, crate: 0, stool: 0 };
     const tmpCol = new THREE.Color();
 
+    const kindSpec: Record<DynKind, { geo: THREE.BufferGeometry; size: [number, number, number]; mass: number; mat: 'plastic' | 'metal' | 'foam'; r: number }> = {
+      bucket: { geo: bucketGeo, size: [0.31, 0.29, 0.31], mass: 1.4, mat: 'plastic', r: 0.20 },
+      can: { geo: canGeo, size: [0.08, 0.12, 0.08], mass: 0.4, mat: 'metal', r: 0.10 },
+      lid: { geo: lidGeo, size: [0.54, 0.036, 0.38], mass: 0.45, mat: 'foam', r: 0.26 },
+      aframe: { geo: aFrameGeo, size: [0.34, 0.60, 0.24], mass: 2.2, mat: 'plastic', r: 0.22 },
+      crate: { geo: crateGeo, size: [0.46, 0.28, 0.34], mass: 3.4, mat: 'plastic', r: 0.26 },
+      stool: { geo: stoolGeo, size: [0.34, 0.44, 0.34], mass: 2.6, mat: 'plastic', r: 0.22 },
+    };
+
     kickSpecs.forEach((ks, i) => {
-      const geo =
-        ks.kind === 'bucket'
-          ? bucketGeo
-          : ks.kind === 'can'
-          ? canGeo
-          : ks.kind === 'lid'
-          ? lidGeo
-          : aFrameGeo;
-      const instMesh = instByKind[ks.kind];
-      const instIdx = cursors[ks.kind]++;
+      const kind = ks.kind as DynKind;
+      const spec = kindSpec[kind];
+      const instMesh = instByKind[kind];
+      const instIdx = cursors[kind]++;
       const rotY = (i * 1.13) % (Math.PI * 2);
 
-      this.kickDummy.position.set(ks.x, 0, ks.z);
-      this.kickDummy.rotation.set(0, rotY, 0);
+      // Off-scene proxy mesh updated by cannon-es (used for Box3 tests & InstancedMesh sync)
+      const proxyMesh = new THREE.Mesh(spec.geo, metalMat);
+      proxyMesh.name = `kickable_${kind}_${i}`;
+
+      const physicsEntry = this.physics.addDynamicBoxProp({
+        id: proxyMesh.name,
+        mesh: proxyMesh,
+        x: ks.x,
+        y: 0,
+        z: ks.z,
+        rotY,
+        size: spec.size,
+        mass: spec.mass,
+        materialKind: spec.mat,
+        shadowIdx: i,
+      });
+
+      this.kickDummy.position.copy(proxyMesh.position);
+      this.kickDummy.quaternion.copy(proxyMesh.quaternion);
       this.kickDummy.scale.set(1, 1, 1);
       this.kickDummy.updateMatrix();
       instMesh.setMatrixAt(instIdx, this.kickDummy.matrix);
-      if (ks.kind === 'bucket') {
+      if (kind === 'bucket' || kind === 'crate' || kind === 'stool') {
         instMesh.setColorAt(instIdx, tmpCol.set(ks.col ?? '#A0262C'));
       }
-
-      // Lightweight off-scene proxy mesh for exact Box3 bounds verification (0 draw calls!)
-      const proxyMesh = new THREE.Mesh(geo, metalMat);
-      proxyMesh.name = `kickable_${ks.kind}_${i}`;
-      proxyMesh.position.set(ks.x, 0, ks.z);
-      proxyMesh.rotation.y = rotY;
-      proxyMesh.updateMatrixWorld(true);
 
       this.kickables.push({
         id: proxyMesh.name,
         mesh: proxyMesh,
         instMesh,
         instIdx,
-        pos: new THREE.Vector3(ks.x, 0, ks.z),
+        physicsEntry,
+        pos: proxyMesh.position.clone(),
         vel: new THREE.Vector3(),
         rotY,
         angVel: 0,
         tilt: 0,
-        radius: ks.kind === 'can' ? 0.14 : ks.kind === 'lid' ? 0.28 : 0.22,
+        radius: spec.r,
         baseY: 0,
-        materialKind: ks.kind === 'can' ? 'metal' : ks.kind === 'lid' ? 'foam' : 'plastic',
+        materialKind: spec.mat,
         impactCooldown: 0,
       });
     });
@@ -303,20 +361,26 @@ export class InteractiveWorldSystem {
 
     // -------------------------------------------------------------------------
     // 3. 11 OPERABLE REAL MARKET MECHANISMS
-    //    (3 Breaker Boxes + 2 Industrial Exhaust Fans + 4 Liftable Foam Lids + 2 Rattling Shutters)
+    //    (All wall-mounted breaker boxes & exhaust fans ray-snapped flush to solid walls!)
     // -------------------------------------------------------------------------
-    // 3A. Wall Breaker Boxes (3)
-    const breakerLocs: Array<{ id: string; x: number; y: number; z: number; rotY: number; label: string }> = [
-      { id: 'mech_breaker_z1', x: 27.68, y: 1.42, z: 6.4, rotY: Math.PI / 2, label: '拉動入口電錶總掣' },
-      { id: 'mech_breaker_z4', x: 11.66, y: 1.42, z: 14.7, rotY: Math.PI / 2, label: '拉動肉檔配電總掣' },
-      { id: 'mech_breaker_z6', x: 13.48, y: 1.42, z: 18.0, rotY: -Math.PI / 2, label: '拉動機房備用電掣' },
+    // 3A. Wall Breaker Boxes (3) — strictly snapped flush to solid architectural walls (<= 0.005m)
+    const breakerCandidates: Array<{ id: string; x: number; y: number; z: number; label: string }> = [
+      { id: 'mech_breaker_z1', x: 27.2, y: 1.42, z: 2.65, label: '拉動入口電錶總掣' },
+      { id: 'mech_breaker_z4', x: 11.85, y: 1.42, z: 14.3, label: '拉動肉檔配電總掣' },
+      { id: 'mech_breaker_z6', x: 13.45, y: 1.42, z: 18.0, label: '拉動機房備用電掣' },
     ];
-    for (const b of breakerLocs) {
+    for (const b of breakerCandidates) {
+      const snap = snapWallPropToSolidWall(mapData, b.x, b.y, b.z, 1.2, 0.065);
+      if (!snap) continue;
       const g = new THREE.Group();
       g.name = b.id;
-      g.position.set(b.x, b.y, b.z);
-      g.rotation.y = b.rotY;
-      g.add(new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.12), metalMat));
+      g.userData.isWallMountedProp = true;
+      g.position.set(snap.x, snap.y, snap.z);
+      g.rotation.y = snap.rotY;
+      const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.12), metalMat);
+      boxMesh.castShadow = true;
+      boxMesh.receiveShadow = true;
+      g.add(boxMesh);
       const lever = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.06), plasticMat('#B82020'));
       lever.position.set(0.11, 0, 0.08);
       lever.name = 'lever';
@@ -326,23 +390,26 @@ export class InteractiveWorldSystem {
         id: b.id,
         kind: 'breaker_box',
         labelZh: b.label,
-        pos: new THREE.Vector3(b.x, b.y, b.z),
+        pos: new THREE.Vector3(snap.x, snap.y, snap.z),
         active: true,
         animTimer: 0,
         mesh: g,
       });
     }
 
-    // 3B. Industrial Exhaust Fans + Wall Switches (2)
-    const fanLocs: Array<{ id: string; x: number; y: number; z: number; rotY: number; label: string }> = [
-      { id: 'mech_fan_z3', x: 25.12, y: 2.45, z: 14.5, rotY: -Math.PI / 2, label: '開關燒味檔抽氣扇' },
-      { id: 'mech_fan_z5', x: 8.68, y: 2.35, z: 6.9, rotY: -Math.PI / 2, label: '開關雜貨巷抽氣扇' },
+    // 3B. Industrial Exhaust Fans + Wall Switches (2) — strictly snapped flush to solid walls
+    const fanCandidates: Array<{ id: string; x: number; y: number; z: number; label: string }> = [
+      { id: 'mech_fan_z3', x: 25.15, y: 2.45, z: 14.2, label: '開關燒味檔抽氣扇' },
+      { id: 'mech_fan_z5', x: 8.85, y: 2.35, z: 6.6, label: '開關雜貨巷抽氣扇' },
     ];
-    for (const f of fanLocs) {
+    for (const f of fanCandidates) {
+      const snap = snapWallPropToSolidWall(mapData, f.x, f.y, f.z, 1.2, 0.055);
+      if (!snap) continue;
       const g = new THREE.Group();
       g.name = f.id;
-      g.position.set(f.x, f.y, f.z);
-      g.rotation.y = f.rotY;
+      g.userData.isWallMountedProp = true;
+      g.position.set(snap.x, snap.y, snap.z);
+      g.rotation.y = snap.rotY;
       g.add(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 0.10), metalMat));
       const bladeHub = new THREE.Group();
       bladeHub.position.z = 0.07;
@@ -358,7 +425,7 @@ export class InteractiveWorldSystem {
         id: f.id,
         kind: 'exhaust_fan',
         labelZh: f.label,
-        pos: new THREE.Vector3(f.x, 1.4, f.z),
+        pos: new THREE.Vector3(snap.x, 1.4, snap.z),
         active: true,
         animTimer: 0,
         mesh: bladeHub,
@@ -502,29 +569,35 @@ export class InteractiveWorldSystem {
         inspected: false,
       });
     }
-  }
 
-  private hitsSolidBlock(x: number, z: number, radius: number): boolean {
-    const dims = this.mapData.meta.dimensions;
-    if (x < radius + 0.1 || x > dims.width - radius - 0.1 || z < radius + 0.1 || z > dims.depth - radius - 0.1) {
-      return true;
+    // -------------------------------------------------------------------------
+    // 5. SILENT 60-FRAME GRAVITY PRE-SETTLE BEFORE FRAME 1 (100% ZERO FLOATING!)
+    // -------------------------------------------------------------------------
+    this.physics.preSettle(60);
+    const touchedInst = new Set<THREE.InstancedMesh>();
+    for (const kp of this.kickables) {
+      kp.pos.copy(kp.mesh.position);
+      kp.mesh.updateMatrixWorld(true);
+      this.kickDummy.position.copy(kp.mesh.position);
+      this.kickDummy.quaternion.copy(kp.mesh.quaternion);
+      this.kickDummy.scale.set(1, 1, 1);
+      this.kickDummy.updateMatrix();
+      kp.instMesh.setMatrixAt(kp.instIdx, this.kickDummy.matrix);
+      touchedInst.add(kp.instMesh);
     }
-    for (const blk of this.mapData.blocks) {
-      const b = blk.bounds;
-      if (x >= b.minX - radius && x <= b.maxX + radius && z >= b.minZ - radius && z <= b.maxZ + radius) {
-        return true;
-      }
+    for (const im of touchedInst) {
+      im.instanceMatrix.needsUpdate = true;
     }
-    return false;
   }
 
   /**
-   * Checks if player is looking near an operable mechanism or inspectable 3D clue and triggers it.
+   * Checks if player is looking near an operable mechanism, inspectable 3D clue, or kickable rigid body.
    * Returns an optional toast/overlay message for HUD display.
    */
   public tryInteract(
     playerPos: THREE.Vector3,
-    audio?: ProceduralHorrorAudio
+    audio?: ProceduralHorrorAudio,
+    lookDir?: THREE.Vector3
   ): { title?: string; message: string; triggeredBreaker?: boolean } | null {
     // 1. Check 5 diegetic inspectable clues first (within 2.1m)
     let bestClue: InspectableClue | null = null;
@@ -575,6 +648,14 @@ export class InteractiveWorldSystem {
       audio?.playShutterRattle();
       return { message: '金屬門閘劇烈震響，但已被徹底鎖死。' };
     }
+
+    // 3. Active crosshair kick on nearest dynamic cannon-es rigid body within 2.2m
+    if (lookDir) {
+      const kicked = this.physics.kickPropInView(playerPos, lookDir, audio);
+      if (kicked) {
+        return { message: '踢開地下雜物，撞牆回音喺空蕩走廊迴盪……' };
+      }
+    }
     return null;
   }
 
@@ -589,65 +670,21 @@ export class InteractiveWorldSystem {
       this.breakerBlackoutTimer = Math.max(0, this.breakerBlackoutTimer - safeDt);
     }
 
-    // 1. Update 42 Kickable Physics Props (batched across 4 InstancedMeshes -> only 4 draw calls!)
+    // 1. Step real cannon-es 3D rigid-body physics & sync InstancedMesh (position + 3D quaternion)
+    this.physics.step(safeDt, playerPos, audio);
+    const dirtyInsts = new Set<THREE.InstancedMesh>();
     for (const kp of this.kickables) {
-      if (kp.impactCooldown > 0) kp.impactCooldown -= safeDt;
-      const dx = kp.pos.x - playerPos.x;
-      const dz = kp.pos.z - playerPos.z;
-      const dist = Math.hypot(dx, dz);
-      const kickRange = kp.radius + 0.36;
-
-      if (dist < kickRange && dist > 0.001) {
-        const nx = dx / dist;
-        const nz = dz / dist;
-        const speed = Math.max(2.2, Math.min(5.2, Math.hypot(this.playerVel.x, this.playerVel.z) * 1.45));
-        kp.vel.x = nx * speed;
-        kp.vel.z = nz * speed;
-        kp.angVel = (Math.random() - 0.5) * 9.0;
-        if (kp.impactCooldown <= 0) {
-          audio?.playPropImpact(kp.materialKind, kp.pos, playerPos, speed / 3.5);
-          kp.impactCooldown = 0.28;
-        }
-      }
-
-      if (kp.vel.lengthSq() > 0.0004) {
-        const nextX = kp.pos.x + kp.vel.x * safeDt;
-        const nextZ = kp.pos.z + kp.vel.z * safeDt;
-        if (this.hitsSolidBlock(nextX, kp.pos.z, kp.radius)) {
-          kp.vel.x *= -0.52;
-          if (kp.impactCooldown <= 0) {
-            audio?.playPropImpact(kp.materialKind, kp.pos, playerPos, 0.8);
-            kp.impactCooldown = 0.22;
-          }
-        } else {
-          kp.pos.x = nextX;
-        }
-        if (this.hitsSolidBlock(kp.pos.x, nextZ, kp.radius)) {
-          kp.vel.z *= -0.52;
-          if (kp.impactCooldown <= 0) {
-            audio?.playPropImpact(kp.materialKind, kp.pos, playerPos, 0.8);
-            kp.impactCooldown = 0.22;
-          }
-        } else {
-          kp.pos.z = nextZ;
-        }
-
-        // Wet tile damping
-        const damp = Math.exp(-3.4 * safeDt);
-        kp.vel.multiplyScalar(damp);
-        kp.rotY += kp.angVel * safeDt;
-        kp.angVel *= damp;
-        kp.tilt = Math.min(1.1, kp.tilt + kp.vel.length() * safeDt * 0.45);
-        kp.mesh.position.set(kp.pos.x, kp.baseY, kp.pos.z);
-        kp.mesh.rotation.set(kp.tilt * 0.35, kp.rotY, 0);
-
-        this.kickDummy.position.set(kp.pos.x, kp.baseY, kp.pos.z);
-        this.kickDummy.rotation.set(kp.tilt * 0.35, kp.rotY, 0);
-        this.kickDummy.scale.set(1, 1, 1);
-        this.kickDummy.updateMatrix();
-        kp.instMesh.setMatrixAt(kp.instIdx, this.kickDummy.matrix);
-        kp.instMesh.instanceMatrix.needsUpdate = true;
-      }
+      if (kp.physicsEntry.body.sleepState === 2) continue; // CANNON.Body.SLEEPING === 2
+      kp.pos.copy(kp.mesh.position);
+      this.kickDummy.position.copy(kp.mesh.position);
+      this.kickDummy.quaternion.copy(kp.mesh.quaternion);
+      this.kickDummy.scale.set(1, 1, 1);
+      this.kickDummy.updateMatrix();
+      kp.instMesh.setMatrixAt(kp.instIdx, this.kickDummy.matrix);
+      dirtyInsts.add(kp.instMesh);
+    }
+    for (const im of dirtyInsts) {
+      im.instanceMatrix.needsUpdate = true;
     }
 
     // 2. Brush-Past Swinging Hanging Red Market Lamps

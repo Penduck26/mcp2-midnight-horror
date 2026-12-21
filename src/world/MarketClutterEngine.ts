@@ -7,6 +7,11 @@ import {
   loadCC0MarketGLBs,
   type CC0Placement,
 } from './HKMarketPropKit';
+import {
+  fitCountertopFootprint,
+  getVerifiedSolidCounters,
+  snapWallPropToSolidWall,
+} from '../physics/MarketPhysicsWorld';
 
 interface TransformSpec {
   x: number;
@@ -114,12 +119,13 @@ export class MarketClutterEngine {
       const bd = b.maxZ - b.minZ;
       if (bw < 0.8 && bd < 0.8) continue; // skip tiny pillars
 
-      // Wall-mounted electrical breaker/meter box on larger stall blocks
-      if (bw >= 2.0 && rand() > 0.35) {
-        const bx = b.minX + 0.45 + rand() * Math.max(0.2, bw - 0.9);
-        const bz = b.maxZ + 0.02;
-        if (canPlaceOnFloor(bx, bz + 0.12, 0.04)) {
-          breakers.push({ x: bx, y: 1.38 + range(-0.08, 0.12), z: bz, rotY: 0, scale: range(0.92, 1.08) });
+      // Wall-mounted electrical breaker/meter box snapped strictly flush to solid walls (<= 0.005m)
+      if (bw >= 2.0 && b.height >= 2.0 && rand() > 0.35) {
+        const bx = b.minX + 0.55 + rand() * Math.max(0.2, bw - 1.1);
+        const bz = b.maxZ + 0.04;
+        const snap = snapWallPropToSolidWall(mapData, bx, 1.38 + range(-0.08, 0.12), bz, 0.5, 0.005);
+        if (snap && canPlaceOnFloor(snap.x + snap.normalX * 0.14, snap.z + snap.normalZ * 0.14, 0.04)) {
+          breakers.push({ x: snap.x, y: snap.y, z: snap.z, rotY: snap.rotY, scale: range(0.92, 1.08) });
         }
       }
 
@@ -428,6 +434,13 @@ export class MarketClutterEngine {
       });
       inst.instanceMatrix.needsUpdate = true;
       if (hasColors && inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      if (name !== 'hk_ground_debris' && name !== 'hk_floor_grime_decals' && name !== 'hk_pvc_curtains') {
+        inst.castShadow = true;
+        inst.receiveShadow = true;
+      }
+      if (name === 'hk_breaker_boxes') {
+        inst.userData.isWallMountedProp = true;
+      }
       this.totalInstancedProps += specs.length;
       this.root.add(inst);
       return inst;
@@ -466,35 +479,57 @@ export class MarketClutterEngine {
     commitInstanced('hk_hanging_scales', kit.hangingScale.geometry, kit.hangingScale.material, scaleSpecs);
 
     // 4C. Stacked Translucent Takeaway Containers & Commercial Stainless Soup Pots
-    //     (Completely fills Zone 3 roast glass showcase, cooked-food counters & Zone 2 stall countertops!)
-    const takeawaySpecs: TransformSpec[] = [
-      { x: 25.42, y: 0.99, z: 11.85, rotY: 0.15, scale: 1.0 },
-      { x: 25.44, y: 0.99, z: 12.75, rotY: -0.22, scale: 1.05 },
-      { x: 25.40, y: 0.99, z: 13.45, rotY: 0.35, scale: 0.96 },
-      { x: 25.43, y: 0.99, z: 14.12, rotY: -0.1, scale: 1.02 },
-      { x: 26.25, y: 0.99, z: 10.18, rotY: 0.25, scale: 1.0 },
-      { x: 27.15, y: 0.99, z: 10.16, rotY: -0.3, scale: 1.06 },
-      { x: 28.05, y: 0.99, z: 10.18, rotY: 0.12, scale: 0.95 },
-      { x: 16.34, y: 1.00, z: 5.35, rotY: 0.4, scale: 1.0 },
-      { x: 16.34, y: 1.00, z: 6.15, rotY: -0.2, scale: 1.04 },
-      { x: 19.65, y: 0.96, z: 11.78, rotY: 0.18, scale: 1.0 },
-      { x: 20.55, y: 0.96, z: 11.78, rotY: -0.25, scale: 0.98 },
-      { x: 31.45, y: 1.00, z: 12.65, rotY: 0.1, scale: 1.08 },
-      { x: 31.45, y: 1.00, z: 13.85, rotY: -0.15, scale: 1.02 },
-      { x: 11.46, y: 1.02, z: 11.65, rotY: 0.2, scale: 0.95 },
+    //     STRICT 4-CORNER XZ COUNTERTOP LOCK (inset >= 0.08m from every counter lip — ZERO overhanging!)
+    const verifiedCounters = getVerifiedSolidCounters(mapData);
+    const lockCountertopSpecs = (
+      raw: TransformSpec[],
+      halfW: number,
+      halfD: number
+    ): TransformSpec[] => {
+      const out: TransformSpec[] = [];
+      for (const s of raw) {
+        const sc = s.scale ?? 1.0;
+        const fitted = fitCountertopFootprint(verifiedCounters, s.x, s.z, halfW * sc, halfD * sc, 0.08);
+        if (fitted) {
+          out.push({ ...s, x: fitted.x, y: fitted.y, z: fitted.z });
+        } else if (canPlaceOnFloor(s.x, s.z, Math.max(halfW, halfD) * sc + 0.04)) {
+          // If too wide for counter lip, drop cleanly flush onto floor (y = 0)
+          out.push({ ...s, y: 0 });
+        }
+      }
+      return out;
+    };
+
+    const rawTakeawaySpecs: TransformSpec[] = [
+      { x: 25.55, y: 1.005, z: 11.85, rotY: 0.15, scale: 0.92 },
+      { x: 25.55, y: 1.005, z: 12.75, rotY: -0.22, scale: 0.95 },
+      { x: 25.55, y: 1.005, z: 13.45, rotY: 0.35, scale: 0.90 },
+      { x: 25.55, y: 1.005, z: 14.12, rotY: -0.1, scale: 0.92 },
+      { x: 26.45, y: 1.005, z: 10.95, rotY: 0.25, scale: 0.92 },
+      { x: 27.35, y: 1.005, z: 10.95, rotY: -0.3, scale: 0.94 },
+      { x: 28.15, y: 1.005, z: 10.95, rotY: 0.12, scale: 0.90 },
+      { x: 16.34, y: 1.005, z: 5.35, rotY: 0.4, scale: 0.92 },
+      { x: 16.34, y: 1.005, z: 6.15, rotY: -0.2, scale: 0.94 },
+      { x: 20.15, y: 1.005, z: 12.15, rotY: 0.18, scale: 0.92 },
+      { x: 21.05, y: 1.005, z: 12.15, rotY: -0.25, scale: 0.90 },
+      { x: 32.35, y: 1.005, z: 12.65, rotY: 0.1, scale: 0.94 },
+      { x: 32.35, y: 1.005, z: 13.85, rotY: -0.15, scale: 0.92 },
+      { x: 11.46, y: 1.005, z: 11.65, rotY: 0.2, scale: 0.90 },
     ];
+    const takeawaySpecs = lockCountertopSpecs(rawTakeawaySpecs, 0.14, 0.14);
     commitInstanced('hk_takeaway_stacks', kit.takeawayStack.geometry, kit.takeawayStack.material, takeawaySpecs);
 
-    const potSpecs: TransformSpec[] = [
-      { x: 25.44, y: 0.99, z: 13.10, rotY: 0.3, scale: 1.0 },
-      { x: 25.44, y: 0.99, z: 13.88, rotY: 1.1, scale: 0.88 },
-      { x: 26.75, y: 0.99, z: 10.16, rotY: -0.4, scale: 0.95 },
-      { x: 31.45, y: 1.00, z: 13.25, rotY: 0.6, scale: 1.08 },
-      { x: 31.45, y: 1.00, z: 14.35, rotY: 1.4, scale: 0.96 },
-      { x: 16.34, y: 1.00, z: 6.55, rotY: 0.2, scale: 0.92 },
-      { x: 20.25, y: 0.96, z: 11.76, rotY: -0.8, scale: 0.90 },
-      { x: 11.46, y: 1.02, z: 14.22, rotY: 0.5, scale: 0.86 },
+    const rawPotSpecs: TransformSpec[] = [
+      { x: 25.58, y: 1.005, z: 13.10, rotY: 0.3, scale: 0.85 },
+      { x: 25.58, y: 1.005, z: 13.88, rotY: 1.1, scale: 0.82 },
+      { x: 26.85, y: 1.005, z: 10.98, rotY: -0.4, scale: 0.85 },
+      { x: 32.42, y: 1.005, z: 13.25, rotY: 0.6, scale: 0.88 },
+      { x: 32.42, y: 1.005, z: 14.35, rotY: 1.4, scale: 0.85 },
+      { x: 16.34, y: 1.005, z: 6.55, rotY: 0.2, scale: 0.84 },
+      { x: 20.65, y: 1.005, z: 12.18, rotY: -0.8, scale: 0.84 },
+      { x: 11.46, y: 1.005, z: 14.22, rotY: 0.5, scale: 0.82 },
     ];
+    const potSpecs = lockCountertopSpecs(rawPotSpecs, 0.18, 0.18);
     commitInstanced('hk_soup_pots', kit.soupPot.geometry, kit.soupPot.material, potSpecs);
 
     // 4D. 140+ Aged Oil / Water / Rust Floor Patina Decals breaking repeating tile patterns across Zones 1-6!

@@ -8,6 +8,7 @@ import {
   type UVRect,
 } from './GeometryUtils';
 import { applyRisingDamp } from '../shaders/RisingDampMaterial';
+import { snapWallPropToSolidWall } from '../physics/MarketPhysicsWorld';
 
 /**
  * Phase 1 Visual Density, Orthographic Photo-PBR Facades, Viscous Dark-Crimson Fluid Decals,
@@ -415,21 +416,32 @@ export class Phase1VisualUpgrade {
       roughness: 0.44,
       metalness: 0.45,
     });
-    const hoseInst = new THREE.InstancedMesh(hoseGeo, hoseMat, 3);
-    const hoseLocs: Array<[number, number, number, number]> = [
-      [5.8, 1.38, 19.62, Math.PI / 2],
-      [13.48, 1.38, 18.6, Math.PI],
-      [27.8, 1.38, 7.6, -Math.PI / 2],
+    const hoseCandidates: Array<[number, number, number]> = [
+      [5.8, 1.38, 19.62], // Zone 6 south corridor solid wall
+      [13.48, 1.38, 18.6], // Zone 6 plant room solid wall
+      [32.35, 1.38, 2.40], // Zone 1 pattern pillar solid west wall (replaces floating 27.8, 7.6!)
     ];
-    hoseLocs.forEach(([x, y, z, ry], i) => {
-      dummy.position.set(x, y, z);
-      dummy.rotation.set(0, ry, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      hoseInst.setMatrixAt(i, dummy.matrix);
-    });
-    hoseInst.instanceMatrix.needsUpdate = true;
-    this.root.add(hoseInst);
+    const snappedHoses = hoseCandidates
+      .map(([x, y, z]) => snapWallPropToSolidWall(_mapData, x, y, z, 1.2, 0.095))
+      .filter((s): s is NonNullable<typeof s> => s !== null);
+
+    if (snappedHoses.length > 0) {
+      const hoseInst = new THREE.InstancedMesh(hoseGeo, hoseMat, snappedHoses.length);
+      hoseInst.name = 'hk_fire_hose_reels';
+      hoseInst.userData.isWallMountedProp = true;
+      hoseInst.castShadow = true;
+      hoseInst.receiveShadow = true;
+      snappedHoses.forEach((s, i) => {
+        dummy.position.set(s.x, s.y, s.z);
+        // Cabinet front (+X in local hoseGeo) aligned to outward wall normal
+        dummy.rotation.set(0, Math.atan2(-s.normalZ, s.normalX), 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        hoseInst.setMatrixAt(i, dummy.matrix);
+      });
+      hoseInst.instanceMatrix.needsUpdate = true;
+      this.root.add(hoseInst);
+    }
   }
 
   /**

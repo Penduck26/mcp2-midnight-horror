@@ -109,9 +109,14 @@ export class PlayerController {
     this.camera.fov = this.currentFov;
     this.camera.updateProjectionMatrix();
 
-    // 1. Player handheld flashlight (Cree tactical LED with soft optical cookie projection)
-    this.flashlight = new THREE.SpotLight('#FFF4DF', 21.0, 18.5, Math.PI * 0.22, 0.65, 1.65);
-    this.flashlight.castShadow = false;
+    // 1. Player handheld flashlight (Cree tactical LED with soft optical cookie + 1024x1024 real-time dynamic shadow!)
+    this.flashlight = new THREE.SpotLight('#FFF4DF', 22.5, 20.0, Math.PI * 0.22, 0.65, 1.60);
+    this.flashlight.castShadow = true;
+    this.flashlight.shadow.mapSize.set(1024, 1024);
+    this.flashlight.shadow.camera.near = 0.25;
+    this.flashlight.shadow.camera.far = 22;
+    this.flashlight.shadow.bias = -0.0005;
+    this.flashlight.shadow.normalBias = 0.025;
     if (cookieTexture) {
       this.flashlight.map = cookieTexture;
     }
@@ -141,6 +146,7 @@ export class PlayerController {
 
   public setHighQualityEffects(enabled: boolean): void {
     this.highQualityEffects = enabled;
+    this.flashlight.castShadow = enabled;
     if (!enabled) {
       this.flashlightBeamMesh.visible = false;
       this.flashlightBounceLight.intensity = 0;

@@ -618,6 +618,8 @@ export function loadCC0MarketGLBs(parent: THREE.Group, placements: CC0Placement[
           if ((obj as THREE.Mesh).isMesh) {
             const m = obj as THREE.Mesh;
             m.frustumCulled = true;
+            m.castShadow = true;
+            m.receiveShadow = true;
             const mats = Array.isArray(m.material) ? m.material : [m.material];
             for (const mat of mats) {
               if (mat && (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial) {

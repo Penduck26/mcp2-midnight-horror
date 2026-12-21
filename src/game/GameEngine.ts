@@ -100,6 +100,8 @@ export class GameEngine {
     this.renderer.setSize(initW, initH);
     this.renderer.toneMapping = THREE.AgXToneMapping;
     this.renderer.toneMappingExposure = 1.12;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     // 2. Scene + Deep P.T.-style Midnight FogExp2 + PMREM Midnight Wet-Market IBL Reflection Map
     this.scene = new THREE.Scene();
@@ -234,7 +236,9 @@ export class GameEngine {
     this.renderer.setPixelRatio(targetDpr);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.composer.setSize(window.innerWidth, window.innerHeight);
-    this.scene.environmentIntensity = this.highQuality ? 0.52 : 0.25;
+    this.scene.environmentIntensity = this.highQuality ? 0.56 : 0.25;
+    this.renderer.shadowMap.enabled = this.highQuality;
+    this.renderer.shadowMap.needsUpdate = true;
     this.world.setHighQualityEffects(this.highQuality);
     this.player.setHighQualityEffects(this.highQuality);
     return this.highQuality;
@@ -263,7 +267,12 @@ export class GameEngine {
     if (this.hud.isOverlayOpen()) return;
     const item = this.player.activeInteractable;
     if (!item) {
-      const envHit = this.world.interactive.tryInteract(this.player.footPosition, this.procAudio);
+      this.camera.getWorldDirection(this.camForwardScratch);
+      const envHit = this.world.interactive.tryInteract(
+        this.player.footPosition,
+        this.procAudio,
+        this.camForwardScratch
+      );
       if (envHit) {
         if (envHit.title) {
           this.hud.showNoteModal(envHit.title, envHit.message, this.discoveredDigits);

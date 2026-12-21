@@ -112,6 +112,23 @@ export class MCPFreshWorld {
     this.atmosphere = new AtmosphereFX();
     this.root.add(this.atmosphere.root);
     this.root.add(this.volumetricGroup);
+
+    // 7. Enable real-time flashlight shadow receiving/casting on opaque architectural walls & counters
+    this.root.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const m = obj as THREE.Mesh;
+      const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+      if (!mat || (mat as THREE.Material).transparent) return;
+      m.receiveShadow = true;
+      if (
+        !m.name.includes('debris') &&
+        !m.name.includes('grime') &&
+        !m.name.includes('shadow') &&
+        m.geometry.type !== 'PlaneGeometry'
+      ) {
+        m.castShadow = true;
+      }
+    });
   }
 
   private registerLightmappedMaterial(
@@ -2119,7 +2136,7 @@ export class MCPFreshWorld {
    * (+ 1 SpotLight + 1 1-Bounce PointLight in PlayerController = strictly 8 lights max!).
    */
   private buildDynamicPointLightPool(): void {
-    const hemi = new THREE.HemisphereLight('#243348', '#100D0A', 0.12);
+    const hemi = new THREE.HemisphereLight('#203046', '#0D0A08', 0.092);
     this.hemiLight = hemi;
     this.root.add(hemi);
 
