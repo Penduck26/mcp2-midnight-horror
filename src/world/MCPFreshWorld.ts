@@ -2217,11 +2217,11 @@ export class MCPFreshWorld {
    * (+ 1 SpotLight + 1 1-Bounce PointLight in PlayerController = strictly 8 lights max!).
    */
   private buildDynamicPointLightPool(): void {
-    const hemi = new THREE.HemisphereLight('#7894B8', '#302822', 0.92);
+    const hemi = new THREE.HemisphereLight('#7894B8', '#302822', 0.55);
     this.hemiLight = hemi;
     this.root.add(hemi);
 
-    const amb = new THREE.AmbientLight('#8DA2BA', 0.42);
+    const amb = new THREE.AmbientLight('#8DA2BA', 0.25);
     this.ambientLight = amb;
     this.root.add(amb);
 
@@ -2549,7 +2549,7 @@ export class MCPFreshWorld {
         this.hemiLight.intensity = 0.56;
       } else {
         this.hemiLight.color.set('#7894B8');
-        this.hemiLight.intensity = 0.92;
+        this.hemiLight.intensity = 0.55;
       }
     }
     if (this.ambientLight) {
@@ -2558,7 +2558,7 @@ export class MCPFreshWorld {
       } else if (active) {
         this.ambientLight.intensity = 0.28;
       } else {
-        this.ambientLight.intensity = 0.42;
+        this.ambientLight.intensity = 0.25;
       }
     }
     if (lastLightOut) {
