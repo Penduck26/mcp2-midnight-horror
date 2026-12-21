@@ -27,8 +27,19 @@ const BLOOD_RED = new THREE.Color('#DF1422');
  *    - Every 12-25s, triggers a 0.3s electrical twitch and flips eerie green (#12D88A) into blood-crimson (#DF1422) for 4-8s,
  *      then twitches back to green — driving both PointLight color and wet-floor puddle reflections!
  */
+export interface StoryElectricalOverride {
+  mode: 'NONE' | 'BLACKOUT' | 'ZONE6_RED' | 'CHASE_EXTINGUISH';
+  remainingSec: number;
+  chaseElapsedSec: number;
+}
+
 export class ElectricalHorrorDirector {
   public readonly zones = new Map<string, ZoneElectricalState>();
+  private storyOverride: StoryElectricalOverride = {
+    mode: 'NONE',
+    remainingSec: 0,
+    chaseElapsedSec: 0,
+  };
 
   constructor() {
     const configs: Array<{ zoneId: string; initDelay: number; colorShift: boolean; shiftDelay: number }> = [
@@ -53,7 +64,41 @@ export class ElectricalHorrorDirector {
     }
   }
 
+  /**
+   * Priority arbitration hook for Phase B `HorrorScareDirector`.
+   * Hard-caps any total BLACKOUT at `<= 2.5s` so the scene can NEVER lock permanently dark!
+   */
+  public setStoryOverride(mode: StoryElectricalOverride['mode'], durationSec: number): void {
+    const safeDur = mode === 'BLACKOUT' ? Math.min(Math.max(durationSec, 0.2), 2.5) : Math.max(durationSec, 0);
+    this.storyOverride.mode = mode;
+    this.storyOverride.remainingSec = safeDur;
+    this.storyOverride.chaseElapsedSec = 0;
+  }
+
+  public isCorridorFlickering(zoneId = 'zone6_utility_forbidden'): boolean {
+    const st = this.zones.get(zoneId);
+    if (!st) return false;
+    return st.twitchTimer > 0 || st.powerState === 'ARC_FLICKER' || st.powerState === 'RECOVERY_FLUTTER';
+  }
+
   public getZoneModulation(zoneId: string): { intensityMult: number; overrideColor: THREE.Color | null } {
+    if (this.storyOverride.mode === 'BLACKOUT' && this.storyOverride.remainingSec > 0) {
+      return { intensityMult: 0.0, overrideColor: null };
+    }
+    if (this.storyOverride.mode === 'ZONE6_RED' && this.storyOverride.remainingSec > 0 && zoneId === 'zone6_utility_forbidden') {
+      return { intensityMult: 1.15, overrideColor: BLOOD_RED };
+    }
+    if (this.storyOverride.mode === 'CHASE_EXTINGUISH' && this.storyOverride.remainingSec > 0) {
+      // Sequential zone blackout from far -> near over 15s chase
+      const order = ['zone2_central_tcl', 'zone3_roast_cooked', 'zone4_butcher_pink', 'zone5_sundries_alley'];
+      const idx = order.indexOf(zoneId);
+      if (idx >= 0 && this.storyOverride.chaseElapsedSec > idx * 2.4 + 0.8) {
+        return { intensityMult: 0.0, overrideColor: BLOOD_RED };
+      }
+      if (zoneId === 'zone6_utility_forbidden') {
+        return { intensityMult: 0.92, overrideColor: BLOOD_RED };
+      }
+    }
     const st = this.zones.get(zoneId);
     if (!st) return { intensityMult: 1.0, overrideColor: null };
     return { intensityMult: st.intensityMult, overrideColor: st.overrideColor };
@@ -62,6 +107,16 @@ export class ElectricalHorrorDirector {
   public update(dt: number, elapsedSec: number): { relayClicked: boolean } {
     const safeDt = Math.min(Math.max(dt, 0.001), 0.05);
     let relayClicked = false;
+
+    if (this.storyOverride.mode !== 'NONE') {
+      this.storyOverride.remainingSec -= safeDt;
+      this.storyOverride.chaseElapsedSec += safeDt;
+      if (this.storyOverride.remainingSec <= 0) {
+        this.storyOverride.mode = 'NONE';
+        this.storyOverride.remainingSec = 0;
+        relayClicked = true;
+      }
+    }
 
     for (const st of this.zones.values()) {
       // 1. Power Surge / Dramatic Blackout State Machine (staggered per zone)

@@ -189,11 +189,11 @@ export class PlayerController {
 
   public setSuspended(suspended: boolean): void {
     this.controlsSuspended = suspended;
+    this.keys.clear();
+    this.joyVec.x = 0;
+    this.joyVec.y = 0;
+    this.lookPointerId = null;
     if (suspended) {
-      this.keys.clear();
-      this.joyVec.x = 0;
-      this.joyVec.y = 0;
-      this.lookPointerId = null;
       this.keyZoomHeld = false;
       this.rmbZoomHeld = false;
       this.callbacks.onZoomChange(this.isZooming());

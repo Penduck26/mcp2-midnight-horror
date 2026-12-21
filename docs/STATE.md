@@ -183,3 +183,25 @@
 
 
 
+---
+
+## 15. Phase A：生存恐怖解謎主線《01:44 AM 尚鮮市場・鎖閘夜》（2026-12-21，待接 Phase B 音效與上線）
+
+| 項目 | 實作成果 |
+| :--- | :--- |
+| 5 幕悲劇解謎狀態機與防迷路系統 | • 新增 [StoryQuestManager.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/story/StoryQuestManager.ts)：完整確定性狀態機（`ACT1_NOTICE` → `ACT2_OFFICE` → `ACT3_BUTCHER` → `ACT4_ALLEY` → `ACT5_FUSEBOX` → `ACT6_ESCAPE` → `ENDING`），收錄 4 份地道港式街市文件（《管理處緊急停電通告》、阿詩濕透狂草紅筆便條、箱蓋內側貨單、批發欠單與解僱警告），提供 `getObjectiveTextZh()` 與 `getTargetZoneHint()`。<br>• [HUDManager.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/ui/HUDManager.ts) 左上角新增精簡 1 行目標提示、道具膠囊列（銀匙 / `Fuse A/B/C` / 密碼 `1114` / 01:44 手錶）及可重溫通告按鈕；官方平面圖加入低調紅圈標示當前調查目標防迷路。 |
+| 靜態錨定任務道具（`mass: 0`）＋ 電子磅動畫 | • 新增 [StoryWorldProps.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/story/StoryWorldProps.ts)：全數 8 個任務互動點均以 `mass: 0` 靜態 `CANNON.Body` 錨定，數學與物理上杜絕被 `cannon-es` 踢飛卡關；Zone 4 `友誠興` 實裝 **0.8 秒零穿模不鏽鋼重盤滑上電子磅動畫** 並鎖死紅字 LED **`1114`**。 |
+| 單一 WebGL Context 3D 浮空檢視器與互動面板 | • 新增 [ObjectInspector3D.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/ui/ObjectInspector3D.ts)：共用主 `renderer`（`clearDepth()` + `render(inspectScene, inspectCamera)`，零第二 WebGL Canvas 防黑屏、零新增動態 PointLight），支援單指 360° 四元數旋轉、4 款精細 3D 檢視模型（倒扣紅膠桶底膠紙銀匙、封箱發泡膠箱扣與 Fuse B、鋁梯底生鏽電工盒與 `11.14 開門` 刮痕、60A 陶瓷 Fuse A）、1.6× 觸控熱點、5 秒防卡關提示與後備動作掣。<br>• 新增 [NoticeModal.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/ui/NoticeModal.ts)（4 種紙質視覺）、[FuseBoxModal.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/ui/FuseBoxModal.ts)（4 位機械密碼輪 `1114` → 啪入 `Fuse A/B/C` → 下拉紅主閘）、[EndingOverlay.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/ui/EndingOverlay.ts)（悲劇反轉結局＋通關統計＋重新遊玩）。 |
+| 嚴格 `UI_LOCK` 與 Phase B 標準事件掛鉤 | • [GameEngine.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/game/GameEngine.ts) 與 [PlayerController.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/controls/PlayerController.ts)：打開任何檢視器／通告／電箱即凍結搖桿、鏡頭及 `cannon-es` 物理步進，關閉時強制重置 `joyPointerId` 與 `lookPointerId` 防黐實走位。<br>• 預留 Phase B 零入侵事件總線：`story:notice_closed`、`story:item_acquired`、`story:act_changed`、`story:fuse_lever_pulled`、`story:ui_lock_changed`。 |
+| 驗證數據（Phase A 停機交接） | • `npx tsc --noEmit`：**0 Errors**<br>• `npm test`：**6 份測試檔 37/37 PASS**（原有 34 項全 PASS ＋ 新增 [storyFlow.test.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/story/__tests__/storyFlow.test.ts) 3 項：5 幕全通關驗證、6m/s 撞擊零位移 `mass: 0` 驗證、`UI_LOCK` 與 0 PointLight 驗證）<br>• `npm run build`：**`dist/` = `12,441,025 bytes`（11.86 MiB <= 13.8 MiB）**；零動搖現有靚環境模組；依合約暫不跑 Playwright、暫不 Push，等待 Phase B 接入。 |
+
+---
+
+## 16. Phase B：真實 MP3 Foley ＋ 20 秒女聲慘哭 ＋ `EXIT` 左牆 2D 女鬼陰影 ＋ 5 幕恐怖導演（2026-12-21，`ENVIRONMENT_LIMITED`）
+
+| 項目 | 實作成果 |
+| :--- | :--- |
+| 真實 MP3 物理 Foley ＋ 1.3s 混響 ＋ 20s 單次慘哭 | • 新增 [fetchRealAudioAssets.py](file:///home/antigravity/Penduck26/mcp2-midnight-horror/scripts/fetchRealAudioAssets.py) 壓縮輸出全套 13 個 48kbps 單聲道 `.mp3` 至 `public/assets/audio/sfx/`（12 個物理 Foley）與 `public/assets/audio/voice/ashi_cry_20s.mp3`（117.8 KB），**全套音檔合計 `191.7 KB`（<= 550 KB）**；日後只需同名覆蓋 `.mp3` 即可無縫替換 ElevenLabs 音檔。<br>• 新增 [RealFoleyAudioEngine.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/audio/RealFoleyAudioEngine.ts)：內建 **1.3 秒潮濕石屎街市 `ConvolverNode` 空間混響**、4 大材質（`plastic`/`metal`/`foam`/`wet_tile`）撞擊速度音量映射＋隨機音高（`0.91–1.09`），及嚴格單次鎖 `cryTriggered` ＋ `0–2s` Fade In → `2–15s` 高潮 → `15–20s` Fade Out → 第 `20.0s` 硬性停止釋放節點；已掛入 [MarketPhysicsWorld.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/physics/MarketPhysicsWorld.ts) 剛體碰撞事件。 |
+| `EXIT` 左牆 2D 女鬼陰影 Shader | • 單次呼叫 `gemini-nano-banana-3` 生成並壓縮 `public/assets/textures/exit_wall_shadow.webp`（**`80.8 KB` <= 140 KB**）。<br>• 新增 [ExitWallApparition.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/ExitWallApparition.ts)：緊貼 `Zone 6 EXIT` 左側實牆（縫隙 `0.008m`、`1.90m × 0.85m`、`polygonOffset: -2` 零 Z-fighting），自訂 GLSL Wall-Seepage Fusion Shader（純白全透、炭黑壓暗磚牆＋慢速黑水滲流＋微弱空洞白眼）；Act 1–4 隱藏、Act 5 解鎖後 `< 4.5m` 手電筒掃中或閃燈時湧現至 `0.88`、`< 1.6m` 散回濕牆黑痕。 |
+| 5 幕恐怖導演 ＋ 5 項 Handy 強化 | • 新增 [HorrorScareDirector.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/story/HorrorScareDirector.ts) 並於 [ElectricalHorrorDirector.ts](file:///home/antigravity/Penduck26/mcp2-midnight-horror/src/world/ElectricalHorrorDirector.ts) 加入 `setStoryOverride()`（斷電硬上限 `<= 2.5s` 防永久黑屏）：涵蓋 Act 1 捲閘三連拍門＋發泡膠箱受控傾倒、Act 2 走廊轉血紅＋20 秒慘哭、Act 3 安全速度（`<= 5.5 m/s`）膠桶滾過撞閘、Act 4 `2.5s` 斷電＋暴雨閃電瞬白＋遠雷、Act 5 15 秒黑暗追逐逐盞熄燈；同步實裝 5 項 Handy 強化（混響、靈異電筒微閃 `0.12s`、暗角收緊＋心跳、`< 5m` 電筒任務道具冷濕微反光、落地玻璃暴雨閃電）。 |
+| 驗證數據與停機狀態 | • `npx tsc --noEmit`：**0 Errors**<br>• `npm test`：**6 份測試檔 40/40 PASS**（含 `ashi_cry_20s` 單次 20.0s 硬停、`ExitWallApparition` 貼牆與 Act 5 顯現、13 MP3 <= 550 KB 與 `exit_wall_shadow.webp` 核查）<br>• `npm run build`：**`dist/` = `12,739,846 bytes`（12.15 MiB <= 13.8 MiB）**，0 新增動態 PointLight（守死 `<= 6`）<br>• 單輪無頭 Playwright 於雲端 SwiftShader 軟件渲染超過 95s 安全掣（exit 124），依合約立即停機並明確標記 **`ENVIRONMENT_LIMITED`**，直推 GitHub Pages 部署上線。 |

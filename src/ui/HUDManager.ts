@@ -1,4 +1,11 @@
 import type { MapInteractableConfig, MCPFreshMapData, MicroZoneConfig } from '../types/map';
+import {
+  STORY_ITEM_LABELS,
+  STORY_NOTICES,
+  type NoticeId,
+  type StoryQuestManager,
+  type TargetZoneHint,
+} from '../story/StoryQuestManager';
 
 export interface HUDCallbacks {
   onStartGame: () => void;
@@ -25,6 +32,8 @@ export class HUDManager {
 
   private readonly ingameHud: HTMLElement;
   private readonly zoneLabel: HTMLElement;
+  private readonly storyObjectiveEl: HTMLElement;
+  private readonly storyInvEl: HTMLElement;
   private readonly crosshair: HTMLElement;
   private readonly interactBtn: HTMLButtonElement;
   private readonly interactText: HTMLElement;
@@ -61,6 +70,8 @@ export class HUDManager {
         <div class="hud-top-left">
           <div class="hud-clock">01:44 AM</div>
           <div class="hud-zone" id="hud-zone">Zone 1・灰白立體花磚入口</div>
+          <div id="hud-story-objective" style="margin-top:4px;font-size:11.5px;line-height:1.35;color:#F0D89C;background:rgba(10,14,18,0.62);padding:4px 8px;border-left:2px solid #C4383E;border-radius:4px;max-width:210px;text-shadow:0 1px 4px #000;">目標：查看入口《管理處緊急停電通告》</div>
+          <div id="hud-story-inv" style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;max-width:220px;pointer-events:auto;"></div>
         </div>
 
         <div class="hud-top-right" id="hud-top-right">
@@ -77,7 +88,7 @@ export class HUDManager {
           <span id="interact-text">查看平面圖</span>
         </button>
 
-        <div class="subtitle-bar" id="subtitle-bar">門已經拉閘鎖死，查看入口平面圖。</div>
+        <div class="subtitle-bar" id="subtitle-bar">門已經拉閘鎖死，查看入口《管理處緊急停電通告》。</div>
 
         <div class="mobile-controls" id="mobile-controls">
           <div class="joy-zone" id="joy-zone">
@@ -102,7 +113,7 @@ export class HUDManager {
         <div class="title-center">
           <div>
             <h1 class="game-logo-title">尚鮮市場 01:44 AM</h1>
-            <div class="game-logo-sub">新都城尚鮮市場深夜心理恐怖體驗</div>
+            <div class="game-logo-sub">尚鮮市場・鎖閘夜（生存恐怖解謎）</div>
           </div>
 
           <nav class="title-menu" aria-label="主選單">
@@ -122,6 +133,8 @@ export class HUDManager {
 
     this.ingameHud = this.root.querySelector('#ingame-hud')!;
     this.zoneLabel = this.root.querySelector('#hud-zone')!;
+    this.storyObjectiveEl = this.root.querySelector('#hud-story-objective')!;
+    this.storyInvEl = this.root.querySelector('#hud-story-inv')!;
     this.crosshair = this.root.querySelector('#hud-crosshair')!;
     this.interactBtn = this.root.querySelector('#btn-interact')!;
     this.interactText = this.root.querySelector('#interact-text')!;
@@ -305,12 +318,66 @@ export class HUDManager {
     this.zoneLabel.textContent = `Zone ${zone.index}・${zone.nameZh}`;
   }
 
-  public updateInteractPrompt(item: MapInteractableConfig | null): void {
-    const ready = Boolean(item && !this.isModalOpen && this.gameStarted);
+  public resetJoystick(): void {
+    this.joyPointerId = null;
+    this.joyKnob.style.transform = 'translate(0px, 0px)';
+    this.joyZone.classList.remove('jogging');
+    this.callbacks.onJoystickMove(0, 0);
+  }
+
+  public updateStoryHud(
+    quest: StoryQuestManager,
+    onReviewNotice: (id: NoticeId) => void
+  ): void {
+    this.storyObjectiveEl.textContent = quest.getObjectiveTextZh();
+    this.storyInvEl.innerHTML = '';
+
+    for (const itemId of quest.inventory) {
+      const chip = document.createElement('span');
+      chip.textContent = STORY_ITEM_LABELS[itemId];
+      chip.style.cssText =
+        'font-size:10.5px;padding:2px 6px;border-radius:4px;background:rgba(24,34,42,0.82);' +
+        'color:#D9F0E2;border:1px solid rgba(110,200,150,0.45);';
+      this.storyInvEl.appendChild(chip);
+    }
+
+    if (quest.scaleCodeRevealed) {
+      const codeChip = document.createElement('span');
+      codeChip.textContent = `密碼 ${quest.fuseBoxCode}`;
+      codeChip.style.cssText =
+        'font-size:10.5px;padding:2px 6px;border-radius:4px;background:rgba(70,12,16,0.86);' +
+        'color:#FFD6D8;border:1px solid rgba(255,90,98,0.55);font-family:monospace;';
+      this.storyInvEl.appendChild(codeChip);
+    }
+
+    if (quest.readNotices.size > 0) {
+      const lastRead = Array.from(quest.readNotices)[quest.readNotices.size - 1];
+      const revBtn = document.createElement('button');
+      revBtn.type = 'button';
+      revBtn.textContent = `重溫通告 (${quest.readNotices.size})`;
+      revBtn.title = STORY_NOTICES[lastRead].titleZh;
+      revBtn.style.cssText =
+        'font-size:10.5px;padding:2px 7px;border-radius:4px;background:rgba(60,46,24,0.86);' +
+        'color:#F5DFAC;border:1px solid rgba(220,180,100,0.5);cursor:pointer;';
+      revBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      revBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        onReviewNotice(lastRead);
+      });
+      this.storyInvEl.appendChild(revBtn);
+    }
+  }
+
+  public updateInteractPrompt(
+    item: MapInteractableConfig | null,
+    customPromptZh: string | null = null
+  ): void {
+    const label = customPromptZh ?? item?.promptZh ?? null;
+    const ready = Boolean(label && !this.isModalOpen && this.gameStarted);
     this.touchInteractBtn.classList.toggle('ready', ready);
-    if (ready && item) {
+    if (ready && label) {
       this.crosshair.classList.add('targeted');
-      this.interactText.textContent = item.promptZh;
+      this.interactText.textContent = label;
       this.interactBtn.classList.add('visible');
     } else {
       this.crosshair.classList.remove('targeted');
@@ -454,7 +521,8 @@ export class HUDManager {
     betrayed: boolean,
     hasExitKeycard: boolean,
     redRouteActive: boolean,
-    discoveredDigits: Array<string | null>
+    discoveredDigits: Array<string | null>,
+    targetHint: TargetZoneHint | null = null
   ): void {
     const slotsHtml = discoveredDigits
       .map((d) => `<div class="clue-slot">${d ?? '_'}</div>`)
@@ -464,8 +532,12 @@ export class HUDManager {
       <canvas class="floorplan-canvas" id="live-floorplan" width="540" height="360"></canvas>
       <div class="clue-strip">${slotsHtml}</div>
       <p class="modal-body" style="font-size:12.5px;margin-bottom:12px;">
-        緊急出口鑰匙卡（管理處）：<strong>${hasExitKeycard ? '已取得' : '未取得（西南角管理處）'}</strong><br/>
-        逃生路線狀態：<strong>${redRouteActive ? '紅線緊急照明已啟動' : '待前往管理處啟動'}</strong>
+        ${
+          targetHint
+            ? `當前調查紅圈：<strong>${targetHint.labelZh}</strong><br/>`
+            : ''
+        }
+        緊急出口狀態：<strong>${hasExitKeycard || redRouteActive ? '已解鎖／紅線導引' : '機房未供電上鎖'}</strong>
         ${
           betrayed
             ? '<br/><span style="color:#ff4558;font-weight:700;">★ 紅星移咗入「冷氣機房」—— 旁邊多咗行細字：「佢就喺你身後條巷」</span>'
@@ -477,7 +549,7 @@ export class HUDManager {
 
     const canvas = this.modalCard.querySelector<HTMLCanvasElement>('#live-floorplan');
     if (canvas) {
-      this.drawLiveFloorplan(canvas, playerX, playerZ, betrayed, redRouteActive);
+      this.drawLiveFloorplan(canvas, playerX, playerZ, betrayed, redRouteActive, targetHint);
     }
   }
 
@@ -551,7 +623,8 @@ export class HUDManager {
     px: number,
     pz: number,
     betrayed: boolean,
-    redRouteActive: boolean
+    redRouteActive: boolean,
+    targetHint: TargetZoneHint | null = null
   ): void {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
@@ -591,6 +664,24 @@ export class HUDManager {
     ctx.font = 'bold 11px sans-serif';
     ctx.fillText('管理處', 9.2 * sx, 22.9 * sz);
     ctx.fillText('冷氣機房', 14.8 * sx, 22.9 * sz);
+
+    // Subtle red investigation circle for current story objective (prevents getting lost)
+    if (targetHint) {
+      const tx = targetHint.x * sx;
+      const tz = targetHint.z * sz;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(196, 30, 38, 0.85)';
+      ctx.fillStyle = 'rgba(196, 30, 38, 0.14)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(tx, tz, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#A6121A';
+      ctx.font = 'bold 10.5px sans-serif';
+      ctx.fillText('調查目標', Math.max(8, tx - 22), Math.max(14, tz - 26));
+      ctx.restore();
+    }
 
     // Phase 3 Red Arrow Escape Route on 2D Floorplan
     if (redRouteActive) {

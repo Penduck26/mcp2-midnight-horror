@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import type { MCPFreshMapData } from '../types/map';
 import type { ProceduralHorrorAudio } from '../audio/ProceduralHorrorAudio';
+import type { RealFoleyAudioEngine } from '../audio/RealFoleyAudioEngine';
 
 export type PhysicsMaterialKind = 'plastic' | 'metal' | 'foam';
 
@@ -177,7 +178,12 @@ export class MarketPhysicsWorld {
   private shadowInstMesh: THREE.InstancedMesh | null = null;
   private readonly shadowDummy = new THREE.Object3D();
   private audioRef: ProceduralHorrorAudio | null = null;
+  private foleyRef: RealFoleyAudioEngine | null = null;
   private currentPlayerPos = new THREE.Vector3();
+
+  public setFoleyEngine(foley: RealFoleyAudioEngine): void {
+    this.foleyRef = foley;
+  }
 
   constructor(mapData: MCPFreshMapData) {
     this.world = new CANNON.World();
@@ -291,15 +297,19 @@ export class MarketPhysicsWorld {
     };
 
     body.addEventListener('collide', (ev: { contact: CANNON.ContactEquation }) => {
-      if (!this.audioRef) return;
+      if (!this.audioRef && !this.foleyRef) return;
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (now - entry.lastImpactMs < 120) return;
       const impactVel = Math.abs(ev.contact.getImpactVelocityAlongNormal());
       if (impactVel > 0.6) {
         entry.lastImpactMs = now;
         const pos = new THREE.Vector3(body.position.x, body.position.y, body.position.z);
-        const gain = Math.min(1.0, (impactVel - 0.4) / 4.5);
-        this.audioRef.playPropImpact(entry.materialKind, pos, this.currentPlayerPos, gain);
+        if (this.foleyRef) {
+          this.foleyRef.playRigidBodyImpact(entry.materialKind, impactVel, pos, this.currentPlayerPos);
+        } else if (this.audioRef) {
+          const gain = Math.min(1.0, (impactVel - 0.4) / 4.5);
+          this.audioRef.playPropImpact(entry.materialKind, pos, this.currentPlayerPos, gain);
+        }
       }
     });
 
